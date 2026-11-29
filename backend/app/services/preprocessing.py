@@ -1,5 +1,12 @@
 import re
 import spacy
+import nltk
+
+try:
+    from nltk.corpus import stopwords
+    _nltk_stopwords = set(stopwords.words("english"))
+except Exception:
+    _nltk_stopwords = set()
 
 # =========================================================
 # LOAD SPACY MODEL
@@ -197,10 +204,47 @@ def preprocess_text(text):
 
 
 # =========================================================
-# SPLIT SENTENCES
+# NLTK TOKENIZATION AND STOPWORDS
+# =========================================================
+
+def tokenize_words_nltk(text):
+    """
+    Tokenize text into words using NLTK word_tokenize.
+    """
+    try:
+        return nltk.word_tokenize(text)
+    except Exception:
+        return text.split()
+
+
+def remove_stopwords_nltk(text):
+    """
+    Remove English stopwords using NLTK stopwords corpus.
+    """
+    if not _nltk_stopwords:
+        return text
+
+    words = tokenize_words_nltk(text)
+    filtered = [w for w in words if w.lower() not in _nltk_stopwords]
+    return " ".join(filtered)
+
+
+# =========================================================
+# SPLIT SENTENCES (DUAL NLP: NLTK + SPACY FALLBACK)
 # =========================================================
 
 def split_into_sentences(text):
+    """
+    Split text into clean grammatical sentences using NLTK sent_tokenize
+    with spaCy sentence segmentation as a fallback.
+    """
+    try:
+        raw_sentences = nltk.sent_tokenize(text)
+        sentences = [s.strip() for s in raw_sentences if s.strip()]
+        if sentences:
+            return sentences
+    except Exception:
+        pass
 
     doc = nlp(text)
 
