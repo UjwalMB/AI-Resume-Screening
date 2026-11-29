@@ -17,6 +17,7 @@ function Signup() {
   const [showConfirmPassword, setShowConfirmPassword] =
     useState(false);
 
+  const [role, setRole] = useState("recruiter");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -26,11 +27,16 @@ function Signup() {
 
   useEffect(() => {
     const token = localStorage.getItem("token");
+    const savedRole = localStorage.getItem("role");
 
     if (token) {
-      navigate("/", {
-        replace: true,
-      });
+      if (savedRole === "job_seeker") {
+        navigate("/candidate-dashboard", { replace: true });
+      } else if (savedRole === "admin") {
+        navigate("/admin", { replace: true });
+      } else {
+        navigate("/", { replace: true });
+      }
     }
   }, [navigate]);
 
@@ -97,6 +103,7 @@ function Signup() {
         {
           username: username.trim(),
           password: password,
+          role: role,
         }
       );
 
@@ -130,9 +137,19 @@ function Signup() {
             username.trim()
         );
 
-        navigate("/", {
-          replace: true,
-        });
+        const assignedRole = response.data.role || role;
+        localStorage.setItem("role", assignedRole);
+        if (response.data.user_id) {
+          localStorage.setItem("user_id", String(response.data.user_id));
+        }
+
+        if (assignedRole === "job_seeker") {
+          navigate("/candidate-dashboard", { replace: true });
+        } else if (assignedRole === "admin") {
+          navigate("/admin", { replace: true });
+        } else {
+          navigate("/", { replace: true });
+        }
       } else {
         setError(
           "Invalid signup response from server."
@@ -323,8 +340,7 @@ function Signup() {
               </h1>
 
               <p>
-                Set up your recruiter account
-                to get started.
+                Choose your role and set up your account to get started.
               </p>
 
             </div>
@@ -336,6 +352,47 @@ function Signup() {
               className="auth-form"
               onSubmit={handleSignup}
             >
+
+              {/* ROLE SELECTOR */}
+              <div className="auth-field">
+                <label>Choose Account Role</label>
+                <div style={{ display: "flex", gap: "10px", marginTop: "6px" }}>
+                  <button
+                    type="button"
+                    onClick={() => setRole("recruiter")}
+                    style={{
+                      flex: 1,
+                      padding: "10px 12px",
+                      borderRadius: "8px",
+                      border: role === "recruiter" ? "2px solid #3b82f6" : "1px solid #cbd5e1",
+                      background: role === "recruiter" ? "rgba(59, 130, 246, 0.08)" : "#ffffff",
+                      color: role === "recruiter" ? "#1e40af" : "#475569",
+                      fontWeight: role === "recruiter" ? "600" : "500",
+                      cursor: "pointer",
+                      fontSize: "13px"
+                    }}
+                  >
+                    👔 Recruiter
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRole("job_seeker")}
+                    style={{
+                      flex: 1,
+                      padding: "10px 12px",
+                      borderRadius: "8px",
+                      border: role === "job_seeker" ? "2px solid #10b981" : "1px solid #cbd5e1",
+                      background: role === "job_seeker" ? "rgba(16, 185, 129, 0.08)" : "#ffffff",
+                      color: role === "job_seeker" ? "#065f46" : "#475569",
+                      fontWeight: role === "job_seeker" ? "600" : "500",
+                      cursor: "pointer",
+                      fontSize: "13px"
+                    }}
+                  >
+                    🎓 Job Seeker
+                  </button>
+                </div>
+              </div>
 
               {/* USERNAME */}
 

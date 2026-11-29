@@ -21,11 +21,16 @@ function Login() {
 
   useEffect(() => {
     const token = localStorage.getItem("token");
+    const role = localStorage.getItem("role");
 
     if (token) {
-      navigate("/", {
-        replace: true,
-      });
+      if (role === "job_seeker") {
+        navigate("/candidate-dashboard", { replace: true });
+      } else if (role === "admin") {
+        navigate("/admin", { replace: true });
+      } else {
+        navigate("/", { replace: true });
+      }
     }
   }, [navigate]);
 
@@ -75,15 +80,25 @@ function Login() {
           response.data.username || username.trim()
         );
 
+        const userRole = response.data.role || "recruiter";
+        localStorage.setItem("role", userRole);
+        if (response.data.user_id) {
+          localStorage.setItem("user_id", String(response.data.user_id));
+        }
+
         // Remember login preference
         localStorage.setItem(
           "rememberMe",
           rememberMe ? "true" : "false"
         );
 
-        navigate("/", {
-          replace: true,
-        });
+        if (userRole === "job_seeker") {
+          navigate("/candidate-dashboard", { replace: true });
+        } else if (userRole === "admin") {
+          navigate("/admin", { replace: true });
+        } else {
+          navigate("/", { replace: true });
+        }
       } else {
         setError(
           "Invalid login response from server."

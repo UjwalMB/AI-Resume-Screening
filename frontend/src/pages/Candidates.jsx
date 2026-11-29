@@ -17,7 +17,60 @@ function Candidates() {
   const [sortOrder, setSortOrder] = useState("none");
 
   const [loading, setLoading] = useState(true);
+  const [reranking, setReranking] = useState(false);
+  const [rerankSuccess, setRerankSuccess] = useState("");
   const [error, setError] = useState("");
+
+  const handleRerank = async () => {
+    if (candidates.length === 0) return;
+    try {
+      setReranking(true);
+      setError("");
+      setRerankSuccess("");
+
+      const jobTitle = jobs.find(j => String(j.id) === String(jobFilter))?.title || "Software Developer";
+      const payload = {
+        job_description: jobTitle,
+        candidates: candidates.map(c => ({
+          candidate_id: c.candidate_id,
+          candidate_code: c.candidate_code,
+          raw_text: c.filename || c.candidate_code,
+          score: c.score || 0
+        }))
+      };
+
+      const response = await api.post("/candidates/rerank", payload);
+      const rerankedList = response.data?.reranked_candidates || [];
+
+      // Map reranked scores onto candidates
+      const rerankMap = new Map();
+      rerankedList.forEach(r => {
+        rerankMap.set(r.candidate_id, r);
+      });
+
+      const updated = candidates.map(c => {
+        const r = rerankMap.get(c.candidate_id);
+        if (r) {
+          return {
+            ...c,
+            rerank_score: r.rerank_score,
+            cross_encoder_score: r.cross_encoder_score,
+            reranked_rank: r.reranked_rank
+          };
+        }
+        return c;
+      });
+
+      updated.sort((a, b) => (b.rerank_score ?? b.score) - (a.rerank_score ?? a.score));
+      setCandidates(updated);
+      setRerankSuccess("Candidates successfully reranked with Cross-Encoder!");
+    } catch (err) {
+      console.error("Rerank error:", err);
+      setError(err.response?.data?.detail || "Cross-Encoder reranking failed.");
+    } finally {
+      setReranking(false);
+    }
+  };
 
   // =====================================================
   // LOAD CANDIDATES
@@ -336,15 +389,47 @@ function Candidates() {
             </p>
           </div>
 
-          <Link
-            to="/upload"
-            className="screen-resume-button"
-          >
-            <span>+</span>
-            Screen Resume
-          </Link>
+          <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+            <button
+              onClick={handleRerank}
+              disabled={reranking || candidates.length === 0}
+              style={{
+                padding: "10px 18px",
+                borderRadius: "8px",
+                background: "linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)",
+                color: "#ffffff",
+                border: "none",
+                fontWeight: "600",
+                fontSize: "13px",
+                cursor: reranking || candidates.length === 0 ? "not-allowed" : "pointer",
+                boxShadow: "0 4px 12px rgba(99, 102, 241, 0.3)",
+                display: "flex",
+                alignItems: "center",
+                gap: "6px",
+                opacity: reranking || candidates.length === 0 ? 0.7 : 1
+              }}
+            >
+              {reranking ? "⚡ Reranking..." : "⚡ Rerank with Cross-Encoder"}
+            </button>
+
+            <Link
+              to="/upload"
+              className="screen-resume-button"
+            >
+              <span>+</span>
+              Screen Resume
+            </Link>
+          </div>
 
         </div>
+
+        {/* RERANK SUCCESS NOTICE */}
+        {rerankSuccess && (
+          <div style={{ padding: "12px 16px", borderRadius: "8px", background: "rgba(16, 185, 129, 0.12)", color: "#065f46", border: "1px solid #10b981", marginBottom: "16px", fontSize: "14px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <span>✅ {rerankSuccess}</span>
+            <button onClick={() => setRerankSuccess("")} style={{ background: "none", border: "none", cursor: "pointer", fontSize: "16px" }}>✕</button>
+          </div>
+        )}
 
         {/* =================================================
             ERROR

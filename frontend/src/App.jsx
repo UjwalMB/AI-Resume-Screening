@@ -8,42 +8,47 @@ import Jobs from "./pages/Jobs";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import ScreeningResult from "./pages/ScreeningResult";
-
+import CandidateDashboard from "./pages/CandidateDashboard";
+import AdminDashboard from "./pages/AdminDashboard";
 
 import ProtectedRoute from "./components/ProtectedRoute";
 import Navbar from "./components/Navbar";
 
-
 function App() {
   return (
     <BrowserRouter>
-
       <Navbar />
 
       <Routes>
+        {/* PUBLIC AUTH ROUTES */}
+        <Route path="/login" element={<Login />} />
+        <Route path="/signup" element={<Signup />} />
 
-        {/* LOGIN */}
-
+        {/* CANDIDATE SELF-SERVICE PORTAL */}
         <Route
-          path="/login"
-          element={<Login />}
+          path="/candidate-dashboard"
+          element={
+            <ProtectedRoute allowedRoles={["job_seeker", "admin"]}>
+              <CandidateDashboard />
+            </ProtectedRoute>
+          }
         />
 
-
-        {/* SIGNUP */}
-
+        {/* ADMINISTRATOR PORTAL */}
         <Route
-          path="/signup"
-          element={<Signup />}
+          path="/admin"
+          element={
+            <ProtectedRoute allowedRoles={["admin"]}>
+              <AdminDashboard />
+            </ProtectedRoute>
+          }
         />
 
-
-        {/* DASHBOARD */}
-
+        {/* RECRUITER PORTAL */}
         <Route
           path="/"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute allowedRoles={["recruiter", "admin"]}>
               <Dashboard />
             </ProtectedRoute>
           }
@@ -52,26 +57,20 @@ function App() {
         <Route
           path="/dashboard"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute allowedRoles={["recruiter", "admin"]}>
               <Dashboard />
             </ProtectedRoute>
           }
         />
 
-
-        {/* JOBS */}
-
         <Route
           path="/jobs"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute allowedRoles={["recruiter", "admin"]}>
               <Jobs />
             </ProtectedRoute>
           }
         />
-
-
-        {/* UPLOAD */}
 
         <Route
           path="/upload"
@@ -82,36 +81,26 @@ function App() {
           }
         />
 
-
-        {/* CANDIDATES */}
-
         <Route
           path="/candidates"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute allowedRoles={["recruiter", "admin"]}>
               <Candidates />
             </ProtectedRoute>
           }
         />
 
-
-        {/* CANDIDATE DETAILS */}
-
         <Route
           path="/candidates/:candidateId"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute allowedRoles={["recruiter", "admin"]}>
               <CandidateDetails />
             </ProtectedRoute>
           }
         />
-        <Route
-          path="/screening-result"
-          element={<ScreeningResult />}
-        />
 
+        <Route path="/screening-result" element={<ScreeningResult />} />
       </Routes>
-
     </BrowserRouter>
   );
 }
