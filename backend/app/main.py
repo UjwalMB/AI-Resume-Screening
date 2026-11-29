@@ -7,6 +7,7 @@ from app.routes.jobs import router as jobs_router
 from app.routes.candidates import router as candidates_router
 from app.routes import auth
 from app.routes import dashboard
+from app.routes.admin import router as admin_router
 
 
 # =========================================================
@@ -75,4 +76,8 @@ app.include_router(
 
 app.include_router(
     dashboard.router
+)
+
+app.include_router(
+    admin_router
 )
