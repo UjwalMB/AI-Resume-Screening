@@ -1,8 +1,10 @@
-from fastapi import APIRouter, UploadFile, File, HTTPException
+from fastapi import APIRouter, UploadFile, File, HTTPException, Depends
 
 import os
 import uuid
 import json
+
+from app.auth import require_authentication
 
 
 # =========================================================
@@ -82,6 +84,8 @@ os.makedirs(
     UPLOAD_FOLDER,
     exist_ok=True
 )
+
+MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
 
 
 # =========================================================
@@ -326,7 +330,8 @@ def calculate_final_job_score(
 
 @router.post("/upload")
 async def upload_resume(
-    file: UploadFile = File(...)
+    file: UploadFile = File(...),
+    authenticated: bool = Depends(require_authentication)
 ):
 
     print("\n")
@@ -383,23 +388,28 @@ async def upload_resume(
     )
 
 
+    content = await file.read()
+
+    if len(content) > MAX_FILE_SIZE:
+        raise HTTPException(
+            status_code=400,
+            detail="File size exceeds the 10 MB limit."
+        )
+
+    if len(content) == 0:
+        raise HTTPException(
+            status_code=400,
+            detail="The uploaded file is empty."
+        )
+
     try:
-
-        content = await file.read()
-
-
         with open(
-
             file_path,
-
             "wb"
-
         ) as buffer:
-
             buffer.write(
                 content
             )
-
 
     except Exception as error:
 
@@ -409,11 +419,8 @@ async def upload_resume(
         )
 
         raise HTTPException(
-
             status_code=500,
-
             detail="Unable to save uploaded resume."
-
         )
 
 

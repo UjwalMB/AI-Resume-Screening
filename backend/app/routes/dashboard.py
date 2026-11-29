@@ -1,5 +1,6 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from app.database import get_connection
+from app.auth import require_authentication
 
 
 router = APIRouter(
@@ -13,7 +14,9 @@ router = APIRouter(
 # =========================================================
 
 @router.get("/stats")
-def get_dashboard_stats():
+def get_dashboard_stats(
+    authenticated: bool = Depends(require_authentication)
+):
 
     connection = get_connection()
     cursor = connection.cursor()

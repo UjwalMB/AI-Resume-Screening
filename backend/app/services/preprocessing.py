@@ -139,7 +139,7 @@ def remove_names_and_locations(text):
             entity_text = entity.text.strip()
 
             # Never replace protected technical placeholders
-            if entity_text.startswith("__TECH_"):
+            if "TECH_" in entity_text:
                 continue
 
             # Avoid replacing very short technical words
