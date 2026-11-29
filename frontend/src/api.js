@@ -10,11 +10,12 @@ const api = axios.create({
 api.interceptors.request.use((config) => {
   const token =
     localStorage.getItem("token") ||
-    localStorage.getItem("authToken") ||
-    "admin-token";
+    localStorage.getItem("authToken");
 
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
+  } else {
+    delete config.headers.Authorization;
   }
 
   return config;

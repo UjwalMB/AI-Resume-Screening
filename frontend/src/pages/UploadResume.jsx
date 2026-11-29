@@ -74,18 +74,19 @@ function UploadResume() {
     }
 
     // ---------------------------------------------------
-    // PDF CHECK
+    // PDF / DOCX CHECK
     // ---------------------------------------------------
 
-    if (
-      selectedFile.type !==
-        "application/pdf" &&
-      !selectedFile.name
-        .toLowerCase()
-        .endsWith(".pdf")
-    ) {
+    const nameLower = selectedFile.name.toLowerCase();
+    const isPdfOrDocx =
+      nameLower.endsWith(".pdf") ||
+      nameLower.endsWith(".docx") ||
+      selectedFile.type === "application/pdf" ||
+      selectedFile.type === "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+    if (!isPdfOrDocx) {
       setError(
-        "Please upload a PDF resume."
+        "Please upload a PDF or DOCX resume."
       );
 
       setFile(null);
@@ -439,7 +440,7 @@ function UploadResume() {
             <input
               id="resume-file"
               type="file"
-              accept=".pdf,application/pdf"
+              accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
               onChange={handleFileChange}
               hidden
               disabled={uploading}
@@ -461,7 +462,7 @@ function UploadResume() {
                 </p>
 
                 <span className="upload-format">
-                  PDF only • Maximum 10 MB
+                  PDF or DOCX • Maximum 10 MB
                 </span>
               </>
 

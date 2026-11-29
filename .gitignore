@@ -34,6 +34,7 @@ backend/.ruff_cache/
 
 # Uploaded resumes - DO NOT PUSH
 backend/uploads/*
+backend/nltk_data/
 
 # =========================================================
 # FRONTEND

@@ -8,6 +8,8 @@ function Jobs() {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [skills, setSkills] = useState("");
+  const [experience, setExperience] = useState("1-3 Years");
+  const [location, setLocation] = useState("Remote");
 
   const [search, setSearch] = useState("");
   const [skillFilter, setSkillFilter] = useState("ALL");
@@ -86,6 +88,8 @@ function Jobs() {
         title: title.trim(),
         description: description.trim(),
         required_skills: skills.trim(),
+        experience: experience.trim(),
+        location: location.trim(),
       });
 
       console.log("Created job:", response.data);
@@ -95,6 +99,8 @@ function Jobs() {
       setTitle("");
       setDescription("");
       setSkills("");
+      setExperience("1-3 Years");
+      setLocation("Remote");
 
       await fetchJobs();
     } catch (err) {
@@ -360,6 +366,52 @@ function Jobs() {
 
               <span className="field-hint">
                 Separate skills using commas.
+              </span>
+
+            </div>
+
+
+            <div className="form-group">
+
+              <label htmlFor="job-experience">
+                Experience Level
+              </label>
+
+              <input
+                id="job-experience"
+                type="text"
+                placeholder="e.g. 1-3 Years, Senior"
+                value={experience}
+                onChange={(event) =>
+                  setExperience(event.target.value)
+                }
+              />
+
+              <span className="field-hint">
+                Candidate seniority requirement.
+              </span>
+
+            </div>
+
+
+            <div className="form-group">
+
+              <label htmlFor="job-location">
+                Job Location
+              </label>
+
+              <input
+                id="job-location"
+                type="text"
+                placeholder="e.g. Remote, Bengaluru"
+                value={location}
+                onChange={(event) =>
+                  setLocation(event.target.value)
+                }
+              />
+
+              <span className="field-hint">
+                Work arrangement or office site.
               </span>
 
             </div>
@@ -641,6 +693,16 @@ function Jobs() {
                   <h3>
                     {job.title || "Untitled Position"}
                   </h3>
+
+                  {/* EXPERIENCE & LOCATION BADGES */}
+                  <div style={{ display: "flex", gap: "8px", margin: "6px 0 10px 0", flexWrap: "wrap" }}>
+                    <span style={{ fontSize: "12px", background: "rgba(59, 130, 246, 0.1)", color: "#2563eb", padding: "2px 8px", borderRadius: "6px", fontWeight: "500" }}>
+                      ⏳ {job.experience || "1-3 Years"}
+                    </span>
+                    <span style={{ fontSize: "12px", background: "rgba(16, 185, 129, 0.1)", color: "#059669", padding: "2px 8px", borderRadius: "6px", fontWeight: "500" }}>
+                      📍 {job.location || "Remote"}
+                    </span>
+                  </div>
 
 
                   {/* DESCRIPTION */}

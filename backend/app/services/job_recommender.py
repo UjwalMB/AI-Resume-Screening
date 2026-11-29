@@ -265,7 +265,7 @@ def normalize_skill_set(skills):
 # RECOMMEND JOBS
 # =========================================================
 
-def recommend_jobs(resume_text, top_n=5):
+def recommend_jobs(resume_text, top_n=5, use_reranker=False):
 
     # =====================================================
     # 1. EXTRACT RESUME SKILLS
@@ -638,8 +638,12 @@ Required Skills:
 
 
         # =================================================
-        # 8. RETURN TOP JOBS
+        # 8. RETURN TOP JOBS (WITH OPTIONAL CROSS-ENCODER RERANKING)
         # =================================================
+
+        if use_reranker:
+            from app.services.reranker import rerank_jobs
+            return rerank_jobs(resume_text, recommendations, top_k=top_n)
 
         return recommendations[:top_n]
 

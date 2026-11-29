@@ -6,7 +6,10 @@ from sklearn.metrics.pairwise import cosine_similarity
 # LOAD SBERT MODEL ONCE
 # =========================================================
 
-model = SentenceTransformer("all-MiniLM-L6-v2")
+try:
+    model = SentenceTransformer("all-MiniLM-L6-v2", local_files_only=True)
+except Exception:
+    model = SentenceTransformer("all-MiniLM-L6-v2")
 
 
 # =========================================================

@@ -1,15 +1,21 @@
-from fastapi import APIRouter, UploadFile, File, HTTPException
+from fastapi import APIRouter, UploadFile, File, HTTPException, Depends
 
 import os
 import uuid
 import json
+
+from app.auth import require_authentication, get_current_user
 
 
 # =========================================================
 # SERVICES
 # =========================================================
 
-from app.services.parser import extract_text_from_pdf
+from app.services.parser import (
+    extract_text,
+    extract_text_from_pdf,
+    extract_text_from_docx
+)
 
 from app.services.preprocessing import (
     preprocess_text,
@@ -32,7 +38,8 @@ from app.services.database_service import (
     save_candidate,
     save_resume,
     save_evaluation,
-    save_skill_gap
+    save_skill_gap,
+    save_job_recommendation
 )
 
 from app.services.skill_gap import find_skill_gaps
@@ -82,6 +89,8 @@ os.makedirs(
     UPLOAD_FOLDER,
     exist_ok=True
 )
+
+MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
 
 
 # =========================================================
@@ -326,7 +335,8 @@ def calculate_final_job_score(
 
 @router.post("/upload")
 async def upload_resume(
-    file: UploadFile = File(...)
+    file: UploadFile = File(...),
+    current_user: dict = Depends(get_current_user)
 ):
 
     print("\n")
@@ -347,11 +357,14 @@ async def upload_resume(
         )
 
 
-    if not file.filename.lower().endswith(".pdf"):
+    filename_lower = file.filename.lower()
+    allowed_extensions = (".pdf", ".docx")
+
+    if not any(filename_lower.endswith(ext) for ext in allowed_extensions):
 
         raise HTTPException(
             status_code=400,
-            detail="Only PDF resumes are supported."
+            detail="Only PDF and DOCX resumes are supported."
         )
 
 
@@ -383,23 +396,28 @@ async def upload_resume(
     )
 
 
+    content = await file.read()
+
+    if len(content) > MAX_FILE_SIZE:
+        raise HTTPException(
+            status_code=400,
+            detail="File size exceeds the 10 MB limit."
+        )
+
+    if len(content) == 0:
+        raise HTTPException(
+            status_code=400,
+            detail="The uploaded file is empty."
+        )
+
     try:
-
-        content = await file.read()
-
-
         with open(
-
             file_path,
-
             "wb"
-
         ) as buffer:
-
             buffer.write(
                 content
             )
-
 
     except Exception as error:
 
@@ -409,11 +427,8 @@ async def upload_resume(
         )
 
         raise HTTPException(
-
             status_code=500,
-
             detail="Unable to save uploaded resume."
-
         )
 
 
@@ -429,7 +444,7 @@ async def upload_resume(
 
     try:
 
-        extracted_text = extract_text_from_pdf(
+        extracted_text = extract_text(
 
             file_path
 
@@ -1543,10 +1558,15 @@ async def upload_resume(
         # SAVE CANDIDATE
         # -------------------------------------------------
 
+        candidate_user_id = current_user.get("user_id") if current_user.get("role") == "job_seeker" else None
+        if candidate_user_id:
+            candidate_code = f"CAND-{candidate_user_id:04d}"
+
         candidate_id = save_candidate(
-
-            candidate_code
-
+            candidate_code,
+            user_id=candidate_user_id,
+            name=current_user.get("username") if candidate_user_id else None,
+            skills=", ".join(resume_skills) if resume_skills else None
         )
 
 
@@ -1658,6 +1678,20 @@ async def upload_resume(
                 error
 
             )
+
+        # -------------------------------------------------
+        # SAVE JOB RECOMMENDATIONS (Chapter 5.6)
+        # -------------------------------------------------
+
+        if recommended_jobs:
+            for rec in recommended_jobs:
+                try:
+                    rec_job_id = rec.get("id") or rec.get("job_id")
+                    rec_score = rec.get("match_score") or rec.get("similarity_score") or rec.get("score") or 0.0
+                    if rec_job_id:
+                        save_job_recommendation(candidate_id, rec_job_id, rec_score)
+                except Exception as rec_err:
+                    print("Job recommendation save error:", rec_err)
 
 
     except Exception as error:
