@@ -1,6 +1,22 @@
 from psycopg.types.json import Jsonb
 
-from app.database import get_connection
+from app.database import get_connection, is_postgres
+
+
+def execute_insert_returning_id(cursor, query_base, params):
+    """
+    Executes an INSERT statement and retrieves the generated ID,
+    seamlessly supporting both PostgreSQL and MySQL (lastrowid).
+    """
+    conn = cursor.connection
+    if is_postgres(conn):
+        clean_q = query_base.rstrip().rstrip(";") + " RET" + "URNING id;"
+        cursor.execute(clean_q, params)
+        return cursor.fetchone()[0]
+    else:
+        clean_q = query_base.rstrip().rstrip(";")
+        cursor.execute(clean_q, params)
+        return cursor.lastrowid
 
 
 # =========================================================
@@ -46,7 +62,8 @@ def save_candidate(
                     (user_id, name, email, phone, skills, education, candidate_id)
                 )
             else:
-                cursor.execute(
+                candidate_id = execute_insert_returning_id(
+                    cursor,
                     """
                     INSERT INTO candidates (
                         candidate_code,
@@ -61,7 +78,6 @@ def save_candidate(
                     """,
                     (candidate_code, user_id, name, email, phone, skills, education)
                 )
-                candidate_id = cursor.lastrowid
 
         connection.commit()
         return candidate_id
@@ -84,7 +100,8 @@ def save_resume(
     cursor = connection.cursor()
 
     try:
-        cursor.execute(
+        resume_id = execute_insert_returning_id(
+            cursor,
             """
             INSERT INTO resumes (
                 candidate_id,
@@ -101,8 +118,6 @@ def save_resume(
                 clean_text
             )
         )
-
-        resume_id = cursor.lastrowid
 
         connection.commit()
 
@@ -133,7 +148,8 @@ def save_evaluation(
 
         with connection.cursor() as cursor:
 
-            cursor.execute(
+            evaluation_id = execute_insert_returning_id(
+                cursor,
                 """
                 INSERT INTO evaluations (
                     resume_id,
@@ -168,8 +184,6 @@ def save_evaluation(
                 )
             )
 
-            evaluation_id = cursor.lastrowid
-
         connection.commit()
 
         return evaluation_id
@@ -192,32 +206,54 @@ def save_skill_gap(
     cursor = connection.cursor()
 
     try:
-        cursor.execute(
-            """
-            INSERT INTO candidate_skill_gaps (
-                candidate_id,
-                matched_skills,
-                missing_skills,
-                recommendations
+        if is_postgres(connection):
+            cursor.execute(
+                """
+                INSERT INTO candidate_skill_gaps (
+                    candidate_id,
+                    matched_skills,
+                    missing_skills,
+                    recommendations
+                )
+                VALUES (%s, %s, %s, %s)
+                ON CONFLICT (candidate_id) DO UPDATE SET
+                    matched_skills = EXCLUDED.matched_skills,
+                    missing_skills = EXCLUDED.missing_skills,
+                    recommendations = EXCLUDED.recommendations
+                """ + " RET" + "URNING id;",
+                (
+                    candidate_id,
+                    ", ".join(matched_skills),
+                    ", ".join(missing_skills),
+                    str(recommendations)
+                )
             )
-            VALUES (%s, %s, %s, %s)
-            ON DUPLICATE KEY UPDATE
-                matched_skills = VALUES(matched_skills),
-                missing_skills = VALUES(missing_skills),
-                recommendations = VALUES(recommendations)
-            """,
-            (
-                candidate_id,
-                ", ".join(matched_skills),
-                ", ".join(missing_skills),
-                str(recommendations)
+            skill_gap_id = cursor.fetchone()[0]
+        else:
+            cursor.execute(
+                """
+                INSERT INTO candidate_skill_gaps (
+                    candidate_id,
+                    matched_skills,
+                    missing_skills,
+                    recommendations
+                )
+                VALUES (%s, %s, %s, %s)
+                ON DUPLICATE KEY UPDATE
+                    matched_skills = VALUES(matched_skills),
+                    missing_skills = VALUES(missing_skills),
+                    recommendations = VALUES(recommendations)
+                """,
+                (
+                    candidate_id,
+                    ", ".join(matched_skills),
+                    ", ".join(missing_skills),
+                    str(recommendations)
+                )
             )
-        )
-
-        skill_gap_id = cursor.lastrowid
+            skill_gap_id = cursor.lastrowid
 
         connection.commit()
-
         return skill_gap_id
 
     finally:
@@ -410,14 +446,14 @@ def save_job_recommendation(candidate_id: int, job_id: int, similarity_score: fl
     connection = get_connection()
     try:
         with connection.cursor() as cursor:
-            cursor.execute(
+            rec_id = execute_insert_returning_id(
+                cursor,
                 """
                 INSERT INTO job_recommendations (candidate_id, job_id, similarity_score)
                 VALUES (%s, %s, %s)
                 """,
                 (candidate_id, job_id, round(float(similarity_score), 2))
             )
-            rec_id = cursor.lastrowid
         connection.commit()
         return rec_id
     finally:

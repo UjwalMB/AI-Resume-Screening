@@ -22,19 +22,22 @@ ROLE_ADMIN = "admin"
 VALID_ROLES = {ROLE_JOB_SEEKER, ROLE_RECRUITER, ROLE_ADMIN}
 
 
-def normalize_role(role: str | None) -> str:
+def normalize_role(role: str | None) -> str | None:
     """
     Canonicalize role strings to 'job_seeker', 'recruiter', or 'admin'.
-    Handles variations like 'jobseeker', 'candidate', 'administrator'.
+    Handles variations like 'jobseeker', 'candidate', 'administrator', 'hiring_manager'.
+    Returns None for invalid or unknown roles. Unknown roles must not be granted recruiter access.
     """
     if not role:
-        return ROLE_RECRUITER
-    r = str(role).strip().lower().replace("-", "_")
+        return None
+    r = str(role).strip().lower().replace("-", "_").replace(" ", "_")
     if r in ("jobseeker", "job_seeker", "candidate"):
         return ROLE_JOB_SEEKER
+    if r in ("recruiter", "hiring_manager"):
+        return ROLE_RECRUITER
     if r in ("admin", "administrator"):
         return ROLE_ADMIN
-    return ROLE_RECRUITER
+    return None
 
 
 # =========================================================
@@ -94,7 +97,7 @@ def decode_user_token(token: str) -> dict | None:
         return {
             "user_id": data.get("user_id"),
             "username": data.get("username"),
-            "role": normalize_role(data.get("role", ROLE_RECRUITER))
+            "role": normalize_role(data.get("role"))
         }
     except Exception:
         return None

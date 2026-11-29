@@ -191,7 +191,17 @@ class TestMySQLAndPortals(unittest.TestCase):
         self.assertEqual(normalize_role("recruiter"), "recruiter")
         self.assertEqual(normalize_role("admin"), "admin")
         self.assertEqual(normalize_role("administrator"), "admin")
-        self.assertEqual(normalize_role(None), "recruiter")
+        self.assertEqual(normalize_role("hiring_manager"), "recruiter")
+        self.assertIsNone(normalize_role(None))
+        self.assertIsNone(normalize_role("unknown_role"))
+        self.assertIsNone(normalize_role("guest"))
+
+    def test_unknown_role_token_decodes_to_none(self):
+        """Verify tokens with unknown or tampered roles decode with role=None and cannot access protected portals."""
+        token = generate_user_token(user_id=99, username="intruder", role="hacker")
+        payload = decode_user_token(token)
+        self.assertIsNotNone(payload)
+        self.assertIsNone(payload["role"])
 
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from typing import Optional
 
-from app.database import get_connection
+from app.database import get_connection, is_postgres
 from app.auth import get_current_user, require_roles, ROLE_RECRUITER, ROLE_ADMIN, require_authentication
 
 
@@ -137,31 +137,55 @@ def create_job(
     cursor = connection.cursor()
 
     try:
-        cursor.execute(
-            """
-            INSERT INTO jobs (
-                title,
-                description,
-                required_skills,
-                requirements,
-                experience,
-                location,
-                user_id
+        if is_postgres(connection):
+            cursor.execute(
+                """
+                INSERT INTO jobs (
+                    title,
+                    description,
+                    required_skills,
+                    experience,
+                    location,
+                    user_id
+                )
+                VALUES (%s, %s, %s, %s, %s, %s)
+                """,
+                (
+                    job.title.strip(),
+                    job.description.strip(),
+                    job.required_skills.strip(),
+                    (job.experience or "1-3 Years").strip(),
+                    (job.location or "Remote").strip(),
+                    current_user.get("user_id")
+                )
             )
-            VALUES (%s, %s, %s, %s, %s, %s, %s)
-            """,
-            (
-                job.title.strip(),
-                job.description.strip(),
-                job.required_skills.strip(),
-                job.required_skills.strip(),
-                (job.experience or "1-3 Years").strip(),
-                (job.location or "Remote").strip(),
-                current_user.get("user_id")
+            cursor.execute("SELECT lastval();")
+            job_id = cursor.fetchone()[0]
+        else:
+            cursor.execute(
+                """
+                INSERT INTO jobs (
+                    title,
+                    description,
+                    required_skills,
+                    requirements,
+                    experience,
+                    location,
+                    user_id
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                """,
+                (
+                    job.title.strip(),
+                    job.description.strip(),
+                    job.required_skills.strip(),
+                    job.required_skills.strip(),
+                    (job.experience or "1-3 Years").strip(),
+                    (job.location or "Remote").strip(),
+                    current_user.get("user_id")
+                )
             )
-        )
-
-        job_id = cursor.lastrowid
+            job_id = cursor.lastrowid
         connection.commit()
 
         return {

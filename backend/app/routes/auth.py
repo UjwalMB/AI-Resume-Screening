@@ -18,7 +18,7 @@ from app.auth import (
     normalize_role
 )
 
-from app.database import get_connection
+from app.database import get_connection, is_postgres
 
 
 # =========================================================
@@ -70,6 +70,11 @@ def signup(request: SignupRequest):
         )
 
     role = normalize_role(request.role)
+    if not role:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid role '{request.role}'. Valid roles are: 'recruiter', 'job_seeker'"
+        )
 
     # -----------------------------------------------------
     # CHECK IF USERNAME ALREADY EXISTS
@@ -124,18 +129,34 @@ def signup(request: SignupRequest):
                 )
             )
 
-            user_id = cursor.lastrowid
+            if is_postgres(connection):
+                cursor.execute("SELECT id FROM users WHERE username = %s", (username,))
+                user_id = cursor.fetchone()[0]
 
-            # If signing up as a job_seeker, also create or link candidate record
-            if role == ROLE_JOB_SEEKER:
-                candidate_code = f"CAND-{user_id:04d}"
-                cursor.execute(
-                    """
-                    INSERT IGNORE INTO candidates (user_id, candidate_code, name)
-                    VALUES (%s, %s, %s)
-                    """,
-                    (user_id, candidate_code, username)
-                )
+                # If signing up as a job_seeker, also create or link candidate record
+                if role == ROLE_JOB_SEEKER:
+                    candidate_code = f"CAND-{user_id:04d}"
+                    cursor.execute(
+                        """
+                        INSERT INTO candidates (user_id, candidate_code, name)
+                        VALUES (%s, %s, %s)
+                        ON CONFLICT (candidate_code) DO NOTHING
+                        """,
+                        (user_id, candidate_code, username)
+                    )
+            else:
+                user_id = cursor.lastrowid
+
+                # If signing up as a job_seeker, also create or link candidate record
+                if role == ROLE_JOB_SEEKER:
+                    candidate_code = f"CAND-{user_id:04d}"
+                    cursor.execute(
+                        """
+                        INSERT IGNORE INTO candidates (user_id, candidate_code, name)
+                        VALUES (%s, %s, %s)
+                        """,
+                        (user_id, candidate_code, username)
+                    )
 
         connection.commit()
 
@@ -231,7 +252,14 @@ def login(request: LoginRequest):
 
         user_id = user[0]
         username = user[1]
-        role = normalize_role(user[3] if len(user) > 3 and user[3] else ROLE_RECRUITER)
+        raw_role = user[3] if len(user) > 3 and user[3] else None
+        role = normalize_role(raw_role)
+
+        if not role:
+            raise HTTPException(
+                status_code=403,
+                detail="User account does not have a recognized role. Please contact administrator."
+            )
 
         token = generate_user_token(user_id, username, role)
 
@@ -278,6 +306,12 @@ def me(current_user: dict = Depends(get_current_user)):
         conn.close()
     except Exception:
         pass
+
+    if not role:
+        raise HTTPException(
+            status_code=403,
+            detail="User account does not have a valid role."
+        )
 
     user_data = {
         "id": user_id,

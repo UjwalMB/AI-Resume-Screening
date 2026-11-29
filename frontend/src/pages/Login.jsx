@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useLocation, Link } from "react-router-dom";
 import api from "../api";
-import { useAuth, normalizeRole } from "../context/AuthContext";
+import { useAuth } from "../context/AuthContext";
 import "./Auth.css";
 
 function Login() {
@@ -30,13 +30,13 @@ function Login() {
     if (isAuthenticated && currentAuthRole) {
       if (currentAuthRole === "job_seeker") {
         navigate("/candidate-dashboard", { replace: true });
+      } else if (currentAuthRole === "recruiter") {
+        navigate("/dashboard", { replace: true });
       } else if (currentAuthRole === "admin") {
         navigate("/admin", { replace: true });
-      } else {
-        navigate("/dashboard", { replace: true });
       }
     }
-  }, [isAuthenticated, currentAuthRole, navigate]);
+  }, []);
 
   // =====================================================
   // LOGIN
@@ -72,10 +72,13 @@ function Login() {
         response.data.authenticated === true &&
         response.data.token
       ) {
-        // Update centralized AuthContext immediately
-        login(response.data);
+        // Update centralized AuthContext immediately and get canonical role
+        const assignedRole = login(response.data);
 
-        const userRole = normalizeRole(response.data.role || response.data.user?.role || "recruiter");
+        if (!assignedRole) {
+          setError("Your account does not have a recognized role. Please contact support.");
+          return;
+        }
 
         // Remember login preference
         localStorage.setItem("rememberMe", rememberMe ? "true" : "false");
@@ -84,12 +87,14 @@ function Login() {
         // Job seekers ALWAYS go to Candidate Dashboard
         // Recruiters ALWAYS go to Recruiter Dashboard
         // Admins go to Admin Overview
-        if (userRole === "job_seeker") {
+        if (assignedRole === "job_seeker") {
           navigate("/candidate-dashboard", { replace: true });
-        } else if (userRole === "admin") {
+        } else if (assignedRole === "recruiter") {
+          navigate("/dashboard", { replace: true });
+        } else if (assignedRole === "admin") {
           navigate("/admin", { replace: true });
         } else {
-          navigate("/dashboard", { replace: true });
+          setError("Unrecognized account role. Cannot route to dashboard.");
         }
       } else {
         setError("Invalid login response from server.");

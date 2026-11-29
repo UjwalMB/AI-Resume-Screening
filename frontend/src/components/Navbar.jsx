@@ -14,46 +14,60 @@ function Navbar() {
     return null;
   }
 
-  const roleLabel =
+  const roleBadgeText =
     role === "job_seeker"
-      ? "Job Seeker"
+      ? "JOB SEEKER"
       : role === "admin"
-      ? "Administrator"
-      : "Recruiter";
+      ? "ADMINISTRATOR"
+      : role === "recruiter"
+      ? "RECRUITER"
+      : "";
+
+  const brandDestination =
+    role === "job_seeker"
+      ? "/candidate-dashboard"
+      : role === "admin"
+      ? "/admin"
+      : role === "recruiter"
+      ? "/dashboard"
+      : "/login";
 
   const username = user?.name || user?.username || "User";
 
   return (
     <nav className="navbar">
       <div className="navbar-brand">
-        <Link to={role === "job_seeker" ? "/candidate-dashboard" : role === "admin" ? "/admin" : "/dashboard"}>
+        <Link to={brandDestination}>
           AI Resume Screening
         </Link>
-        <span
-          style={{
-            marginLeft: "12px",
-            fontSize: "11px",
-            fontWeight: "600",
-            textTransform: "uppercase",
-            padding: "2px 8px",
-            borderRadius: "12px",
-            background:
-              role === "admin"
-                ? "rgba(239, 68, 68, 0.15)"
-                : role === "job_seeker"
-                ? "rgba(16, 185, 129, 0.15)"
-                : "rgba(59, 130, 246, 0.15)",
-            color:
-              role === "admin"
-                ? "#ef4444"
-                : role === "job_seeker"
-                ? "#10b981"
-                : "#3b82f6",
-            border: "1px solid currentColor",
-          }}
-        >
-          {roleLabel}
-        </span>
+        {roleBadgeText && (
+          <span
+            style={{
+              marginLeft: "12px",
+              fontSize: "11px",
+              fontWeight: "700",
+              textTransform: "uppercase",
+              letterSpacing: "0.5px",
+              padding: "2px 8px",
+              borderRadius: "12px",
+              background:
+                role === "admin"
+                  ? "rgba(239, 68, 68, 0.15)"
+                  : role === "job_seeker"
+                  ? "rgba(16, 185, 129, 0.15)"
+                  : "rgba(59, 130, 246, 0.15)",
+              color:
+                role === "admin"
+                  ? "#ef4444"
+                  : role === "job_seeker"
+                  ? "#10b981"
+                  : "#3b82f6",
+              border: "1px solid currentColor",
+            }}
+          >
+            {roleBadgeText}
+          </span>
+        )}
       </div>
 
       <div className="navbar-links">
@@ -86,9 +100,11 @@ function Navbar() {
         <div style={{ display: "flex", alignItems: "center", gap: "10px", marginLeft: "12px" }}>
           <span style={{ fontSize: "13px", color: "#64748b" }}>
             👤 <strong>{username}</strong>{" "}
-            <span style={{ fontSize: "11px", opacity: 0.85, fontWeight: "500" }}>
-              ({roleLabel})
-            </span>
+            {roleBadgeText && (
+              <span style={{ fontSize: "11px", opacity: 0.85, fontWeight: "600" }}>
+                ({roleBadgeText})
+              </span>
+            )}
           </span>
           <button onClick={handleLogout} className="logout-button">
             Logout

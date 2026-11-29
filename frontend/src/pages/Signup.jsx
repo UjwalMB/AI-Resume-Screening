@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useLocation, Link } from "react-router-dom";
 import api from "../api";
-import { useAuth, normalizeRole } from "../context/AuthContext";
+import { useAuth } from "../context/AuthContext";
 import "./Auth.css";
 
 function Signup() {
@@ -35,13 +35,13 @@ function Signup() {
     if (isAuthenticated && currentAuthRole) {
       if (currentAuthRole === "job_seeker") {
         navigate("/candidate-dashboard", { replace: true });
+      } else if (currentAuthRole === "recruiter") {
+        navigate("/dashboard", { replace: true });
       } else if (currentAuthRole === "admin") {
         navigate("/admin", { replace: true });
-      } else {
-        navigate("/dashboard", { replace: true });
       }
     }
-  }, [isAuthenticated, currentAuthRole, navigate]);
+  }, []);
 
   // =====================================================
   // SIGNUP
@@ -124,17 +124,22 @@ function Signup() {
         response.data.authenticated === true &&
         response.data.token
       ) {
-        // Dispatch to AuthContext immediately
-        login(response.data);
+        // Dispatch to AuthContext immediately and get canonical role
+        const assignedRole = login(response.data);
 
-        const assignedRole = normalizeRole(response.data.role || response.data.user?.role || role);
+        if (!assignedRole) {
+          setError("Your account does not have a recognized role. Please contact support.");
+          return;
+        }
 
         if (assignedRole === "job_seeker") {
           navigate("/candidate-dashboard", { replace: true });
+        } else if (assignedRole === "recruiter") {
+          navigate("/dashboard", { replace: true });
         } else if (assignedRole === "admin") {
           navigate("/admin", { replace: true });
         } else {
-          navigate("/dashboard", { replace: true });
+          setError("Unrecognized account role. Cannot route to dashboard.");
         }
       } else {
         setError(

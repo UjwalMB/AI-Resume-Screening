@@ -8,17 +8,22 @@ export const AuthContext = createContext(null);
  * - "job_seeker" (accepts "jobseeker", "job_seeker", "candidate")
  * - "recruiter"  (accepts "recruiter", "hiring_manager")
  * - "admin"      (accepts "admin", "administrator")
+ * Returns null for invalid, falsy, or unknown roles.
+ * Unknown roles must NEVER be granted Recruiter access.
  */
 export function normalizeRole(role) {
-  if (!role) return "recruiter";
-  const r = String(role).trim().toLowerCase().replace("-", "_");
+  if (!role) return null;
+  const r = String(role).trim().toLowerCase().replace(/[-\s]+/g, "_");
   if (r === "jobseeker" || r === "job_seeker" || r === "candidate") {
     return "job_seeker";
+  }
+  if (r === "recruiter" || r === "hiring_manager") {
+    return "recruiter";
   }
   if (r === "admin" || r === "administrator") {
     return "admin";
   }
-  return "recruiter";
+  return null;
 }
 
 export function AuthProvider({ children }) {
@@ -31,10 +36,13 @@ export function AuthProvider({ children }) {
       try {
         const parsed = JSON.parse(savedUser);
         if (parsed && typeof parsed === "object") {
-          return {
-            ...parsed,
-            role: normalizeRole(parsed.role)
-          };
+          const validatedRole = normalizeRole(parsed.role);
+          if (validatedRole) {
+            return {
+              ...parsed,
+              role: validatedRole
+            };
+          }
         }
       } catch (e) {
         console.warn("Failed to parse cached user object from localStorage:", e);
@@ -47,14 +55,15 @@ export function AuthProvider({ children }) {
     const savedId = localStorage.getItem("user_id");
     const currentToken = localStorage.getItem("token");
 
-    if (currentToken && (savedUsername || savedRole)) {
+    const validatedRole = normalizeRole(savedRole);
+    if (currentToken && savedUsername && validatedRole) {
       return {
         id: savedId ? Number(savedId) : null,
         user_id: savedId ? Number(savedId) : null,
-        username: savedUsername || "User",
-        name: savedUsername || "User",
+        username: savedUsername,
+        name: savedUsername,
         email: localStorage.getItem("email") || "",
-        role: normalizeRole(savedRole),
+        role: validatedRole,
         token: currentToken
       };
     }
@@ -62,12 +71,16 @@ export function AuthProvider({ children }) {
     return null;
   });
 
-  const [loading, setLoading] = useState(false);
+  // Track initial authentication verification if token exists
+  const [loading, setLoading] = useState(() => {
+    return Boolean(localStorage.getItem("token"));
+  });
 
   // Background verification & synchronization with backend /auth/me
   useEffect(() => {
     const currentToken = localStorage.getItem("token");
     if (!currentToken) {
+      setLoading(false);
       return;
     }
 
@@ -75,6 +88,12 @@ export function AuthProvider({ children }) {
       .then((res) => {
         if (res.data && res.data.authenticated) {
           const verifiedRole = normalizeRole(res.data.role || res.data.user?.role);
+          if (!verifiedRole) {
+            console.error("Server returned unrecognized role, logging out:", res.data);
+            logout();
+            return;
+          }
+
           const verifiedUsername = res.data.username || res.data.user?.username || "User";
           const verifiedId = res.data.user_id || res.data.user?.id || null;
 
@@ -95,26 +114,37 @@ export function AuthProvider({ children }) {
           if (verifiedId) {
             localStorage.setItem("user_id", String(verifiedId));
           }
+        } else {
+          logout();
         }
       })
       .catch((err) => {
         console.warn("Session re-verification failed:", err);
-        // Only invalidate if explicitly told unauthorized (401)
+        // If 401 Unauthorized, invalidate session
         if (err.response?.status === 401) {
           logout();
         }
+      })
+      .finally(() => {
+        setLoading(false);
       });
   }, []);
 
   const login = useCallback((authData) => {
     if (!authData || !authData.token) {
       console.error("Invalid login data provided to AuthContext:", authData);
-      return;
+      return null;
     }
 
     const authToken = authData.token;
-    const rawRole = authData.role || authData.user?.role || "recruiter";
+    const rawRole = authData.role || authData.user?.role;
     const canonicalRole = normalizeRole(rawRole);
+
+    if (!canonicalRole) {
+      console.error("Unknown or invalid role in login data:", rawRole);
+      return null;
+    }
+
     const username = authData.username || authData.user?.username || "User";
     const userId = authData.user_id || authData.user?.id || null;
     const email = authData.user?.email || authData.email || "";
@@ -129,9 +159,10 @@ export function AuthProvider({ children }) {
       token: authToken
     };
 
-    // Update React State immediately (triggers instant re-render of Navbar and routes)
+    // Update React State immediately (triggers instant re-render across the entire app)
     setToken(authToken);
     setUser(userObj);
+    setLoading(false);
 
     // Synchronously write to localStorage
     localStorage.setItem("token", authToken);
@@ -145,12 +176,15 @@ export function AuthProvider({ children }) {
     if (email) {
       localStorage.setItem("email", email);
     }
+
+    return canonicalRole;
   }, []);
 
   const logout = useCallback(() => {
     // Clear React State immediately
     setToken(null);
     setUser(null);
+    setLoading(false);
 
     // Thoroughly remove all authentication artifacts from storage
     localStorage.removeItem("token");
@@ -162,10 +196,15 @@ export function AuthProvider({ children }) {
     localStorage.removeItem("email");
     localStorage.removeItem("user");
     localStorage.removeItem("rememberMe");
+    try {
+      sessionStorage.clear();
+    } catch (e) {
+      // ignore
+    }
   }, []);
 
   const currentRole = user ? normalizeRole(user.role) : null;
-  const isAuthenticated = Boolean(token && user);
+  const isAuthenticated = Boolean(token && user && currentRole);
 
   const value = {
     token,

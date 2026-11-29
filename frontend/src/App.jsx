@@ -23,7 +23,15 @@ import { AuthProvider, useAuth } from "./context/AuthContext";
  * - unauthenticated => /login
  */
 function RootNavigator() {
-  const { role, token, isAuthenticated } = useAuth();
+  const { role, token, isAuthenticated, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <div style={{ display: "flex", justifyContent: "center", alignItems: "center", minHeight: "60vh" }}>
+        <p style={{ color: "#64748b", fontSize: "15px" }}>Loading session...</p>
+      </div>
+    );
+  }
 
   if (!token || !isAuthenticated) {
     return <Navigate to="/login" replace />;
@@ -33,11 +41,15 @@ function RootNavigator() {
     return <Navigate to="/candidate-dashboard" replace />;
   }
 
+  if (role === "recruiter") {
+    return <Navigate to="/dashboard" replace />;
+  }
+
   if (role === "admin") {
     return <Navigate to="/admin" replace />;
   }
 
-  return <Dashboard />;
+  return <Navigate to="/login" replace />;
 }
 
 function App() {
@@ -120,7 +132,17 @@ function App() {
             }
           />
 
-          <Route path="/screening-result" element={<ScreeningResult />} />
+          <Route
+            path="/screening-result"
+            element={
+              <ProtectedRoute>
+                <ScreeningResult />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* CATCH-ALL ROUTE: Dispatches to user's assigned portal or login */}
+          <Route path="*" element={<RootNavigator />} />
         </Routes>
       </AuthProvider>
     </BrowserRouter>

@@ -1,34 +1,33 @@
 # =========================================================
 # AI RESUME SCREENING - DOCKER COMPOSE
-# MySQL 8.0 Database, FastAPI Backend, React Frontend
+# PostgreSQL Database, FastAPI Backend, React Frontend
 # =========================================================
 
 services:
 
   # ---------------------------------------------------------
-  # MYSQL 8.0 DATABASE (Report Methodology)
+  # POSTGRESQL DATABASE
   # ---------------------------------------------------------
 
   db:
-    image: mysql:8.0
-    container_name: resume_screening_mysql
+    image: postgres:16-alpine
+    container_name: resume_screening_db
     restart: unless-stopped
 
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-password}
-      MYSQL_DATABASE: ${MYSQL_DATABASE:-resume_screening}
-      MYSQL_USER: ${MYSQL_USER:-screening_user}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-password}
+      POSTGRES_DB: ${POSTGRES_DB:-resume_screening}
+      POSTGRES_USER: ${POSTGRES_USER:-ujwal}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
 
     ports:
-      - "3306:3306"
+      - "5432:5432"
 
     volumes:
-      - mysql_data:/var/lib/mysql
-      - ./backend/init_mysql.sql:/docker-entrypoint-initdb.d/init.sql
+      - postgres_data:/var/lib/postgresql/data
+      - ./backend/init.sql:/docker-entrypoint-initdb.d/init.sql
 
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-password}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ujwal} -d ${POSTGRES_DB:-resume_screening}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -46,11 +45,7 @@ services:
     restart: unless-stopped
 
     environment:
-      MYSQL_HOST: db
-      MYSQL_PORT: 3306
-      MYSQL_USER: ${MYSQL_USER:-root}
-      MYSQL_PASSWORD: ${MYSQL_ROOT_PASSWORD:-password}
-      MYSQL_DATABASE: ${MYSQL_DATABASE:-resume_screening}
+      DATABASE_URL: "host=${POSTGRES_HOST:-db} port=5432 dbname=${POSTGRES_DB:-resume_screening} user=${POSTGRES_USER:-ujwal} password=${POSTGRES_PASSWORD:-password}"
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin}
       AUTH_TOKEN: ${AUTH_TOKEN:-admin-token}
@@ -92,5 +87,5 @@ services:
 # ---------------------------------------------------------
 
 volumes:
-  mysql_data:
+  postgres_data:
   uploads_data:
