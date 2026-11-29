@@ -1,6 +1,5 @@
 import os
 import pymupdf
-import docx
 
 
 def extract_text_from_pdf(file_path: str) -> str:
@@ -24,6 +23,11 @@ def extract_text_from_docx(file_path: str) -> str:
     Extract raw text from a DOCX resume using python-docx.
     Extracts text from paragraphs and table cells.
     """
+    try:
+        import docx
+    except ImportError:
+        raise RuntimeError("python-docx is not installed. Please install python-docx to parse DOCX resumes.")
+
     doc = docx.Document(file_path)
     text_parts = []
 

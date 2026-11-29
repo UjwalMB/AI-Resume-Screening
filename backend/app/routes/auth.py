@@ -294,18 +294,21 @@ def me(current_user: dict = Depends(get_current_user)):
     username = current_user.get("username")
     role = normalize_role(current_user.get("role"))
 
-    # Fetch fresh record from DB if possible
-    try:
-        conn = get_connection()
-        with conn.cursor() as cursor:
-            cursor.execute("SELECT id, username, role FROM users WHERE id = %s", (user_id,))
-            db_user = cursor.fetchone()
-            if db_user:
-                username = db_user[1]
-                role = normalize_role(db_user[2])
-        conn.close()
-    except Exception:
-        pass
+    # Fetch fresh record from DB if possible (for non-admin users)
+    if username != ADMIN_USERNAME:
+        try:
+            conn = get_connection()
+            with conn.cursor() as cursor:
+                cursor.execute("SELECT id, username, role FROM users WHERE id = %s AND username = %s", (user_id, username))
+                db_user = cursor.fetchone()
+                if db_user:
+                    username = db_user[1]
+                    role = normalize_role(db_user[2])
+            conn.close()
+        except Exception:
+            pass
+    else:
+        role = ROLE_ADMIN
 
     if not role:
         raise HTTPException(
