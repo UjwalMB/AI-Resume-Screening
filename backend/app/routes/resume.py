@@ -11,7 +11,11 @@ from app.auth import require_authentication
 # SERVICES
 # =========================================================
 
-from app.services.parser import extract_text_from_pdf
+from app.services.parser import (
+    extract_text,
+    extract_text_from_pdf,
+    extract_text_from_docx
+)
 
 from app.services.preprocessing import (
     preprocess_text,
@@ -352,11 +356,14 @@ async def upload_resume(
         )
 
 
-    if not file.filename.lower().endswith(".pdf"):
+    filename_lower = file.filename.lower()
+    allowed_extensions = (".pdf", ".docx")
+
+    if not any(filename_lower.endswith(ext) for ext in allowed_extensions):
 
         raise HTTPException(
             status_code=400,
-            detail="Only PDF resumes are supported."
+            detail="Only PDF and DOCX resumes are supported."
         )
 
 
@@ -436,7 +443,7 @@ async def upload_resume(
 
     try:
 
-        extracted_text = extract_text_from_pdf(
+        extracted_text = extract_text(
 
             file_path
 
