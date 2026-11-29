@@ -1,10 +1,14 @@
 import { useEffect, useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, useLocation, Link } from "react-router-dom";
 import api from "../api";
 import "./Auth.css";
 
 function Signup() {
   const navigate = useNavigate();
+  const location = useLocation();
+
+  const queryParams = new URLSearchParams(location.search);
+  const initialRole = queryParams.get("role") === "job_seeker" ? "job_seeker" : "recruiter";
 
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -17,7 +21,7 @@ function Signup() {
   const [showConfirmPassword, setShowConfirmPassword] =
     useState(false);
 
-  const [role, setRole] = useState("recruiter");
+  const [role, setRole] = useState(initialRole);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -332,15 +336,17 @@ function Signup() {
             <div className="auth-header">
 
               <p className="auth-eyebrow">
-                Recruiter Portal
+                {role === "job_seeker" ? "Job Seeker Registration" : "Recruiter Registration"}
               </p>
 
               <h1>
-                Create account
+                {role === "job_seeker" ? "Create candidate account" : "Create recruiter account"}
               </h1>
 
               <p>
-                Choose your role and set up your account to get started.
+                {role === "job_seeker"
+                  ? "Sign up to track your ATS resume score and discover matched jobs."
+                  : "Sign up to start screening resumes and managing jobs."}
               </p>
 
             </div>

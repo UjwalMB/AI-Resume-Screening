@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
 import Dashboard from "./pages/Dashboard";
 import UploadResume from "./pages/UploadResume";
@@ -14,6 +14,32 @@ import AdminDashboard from "./pages/AdminDashboard";
 import ProtectedRoute from "./components/ProtectedRoute";
 import Navbar from "./components/Navbar";
 
+/**
+ * RootNavigator dispatches users to their designated role portal upon visiting "/":
+ * - job_seeker => /candidate-dashboard (Job Seeker Portal)
+ * - admin => /admin (Admin Portal)
+ * - recruiter => /dashboard (Recruiter Portal)
+ * - unauthenticated => /login
+ */
+function RootNavigator() {
+  const token = localStorage.getItem("token");
+  const role = localStorage.getItem("role");
+
+  if (!token) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (role === "job_seeker") {
+    return <Navigate to="/candidate-dashboard" replace />;
+  }
+
+  if (role === "admin") {
+    return <Navigate to="/admin" replace />;
+  }
+
+  return <Dashboard />;
+}
+
 function App() {
   return (
     <BrowserRouter>
@@ -23,6 +49,9 @@ function App() {
         {/* PUBLIC AUTH ROUTES */}
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
+
+        {/* ROOT DISPATCHER */}
+        <Route path="/" element={<RootNavigator />} />
 
         {/* CANDIDATE SELF-SERVICE PORTAL */}
         <Route
@@ -45,15 +74,6 @@ function App() {
         />
 
         {/* RECRUITER PORTAL */}
-        <Route
-          path="/"
-          element={
-            <ProtectedRoute allowedRoles={["recruiter", "admin"]}>
-              <Dashboard />
-            </ProtectedRoute>
-          }
-        />
-
         <Route
           path="/dashboard"
           element={

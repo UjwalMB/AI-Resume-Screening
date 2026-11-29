@@ -912,6 +912,54 @@
 
 
 /* =====================================================
+   PORTAL SWITCHER TABS
+===================================================== */
+
+.auth-portal-tabs {
+  display: flex;
+  gap: 8px;
+  background: #f1f5f9;
+  padding: 4px;
+  border-radius: 12px;
+  margin-bottom: 24px;
+}
+
+.auth-portal-tab {
+  flex: 1;
+  padding: 10px 14px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  background: transparent;
+  color: #64748b;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.auth-portal-tab:hover {
+  color: #1e293b;
+}
+
+.auth-portal-tab.active.job-seeker {
+  background: #ffffff;
+  color: #065f46;
+  border-color: #a7f3d0;
+  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.15);
+}
+
+.auth-portal-tab.active.recruiter {
+  background: #ffffff;
+  color: #1e40af;
+  border-color: #bfdbfe;
+  box-shadow: 0 2px 8px rgba(59, 130, 246, 0.15);
+}
+
+/* =====================================================
    SMALL MOBILE
 ===================================================== */
 

@@ -31,7 +31,7 @@ function Navbar() {
   return (
     <nav className="navbar">
       <div className="navbar-brand">
-        <Link to={role === "job_seeker" ? "/candidate-dashboard" : role === "admin" ? "/admin" : "/"}>
+        <Link to={role === "job_seeker" ? "/candidate-dashboard" : role === "admin" ? "/admin" : "/dashboard"}>
           AI Resume Screening
         </Link>
         <span
@@ -71,7 +71,7 @@ function Navbar() {
 
         {role === "recruiter" && (
           <>
-            <Link to="/">Dashboard</Link>
+            <Link to="/dashboard">Dashboard</Link>
             <Link to="/jobs">Jobs</Link>
             <Link to="/upload">Upload Resume</Link>
             <Link to="/candidates">Candidates</Link>
@@ -81,7 +81,7 @@ function Navbar() {
         {role === "admin" && (
           <>
             <Link to="/admin">Admin Overview</Link>
-            <Link to="/">Recruiter Dashboard</Link>
+            <Link to="/dashboard">Recruiter Dashboard</Link>
             <Link to="/jobs">Jobs</Link>
             <Link to="/upload">Upload Resume</Link>
             <Link to="/candidates">Candidates</Link>

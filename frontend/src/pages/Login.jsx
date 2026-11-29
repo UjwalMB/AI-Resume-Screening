@@ -1,11 +1,16 @@
 import { useEffect, useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, useLocation, Link } from "react-router-dom";
 import api from "../api";
 import "./Auth.css";
 
 function Login() {
   const navigate = useNavigate();
+  const location = useLocation();
 
+  const queryParams = new URLSearchParams(location.search);
+  const initialPortal = queryParams.get("portal") === "job_seeker" ? "job_seeker" : "recruiter";
+
+  const [portal, setPortal] = useState(initialPortal);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
 
@@ -29,7 +34,7 @@ function Login() {
       } else if (role === "admin") {
         navigate("/admin", { replace: true });
       } else {
-        navigate("/", { replace: true });
+        navigate("/dashboard", { replace: true });
       }
     }
   }, [navigate]);
@@ -69,16 +74,8 @@ function Login() {
         response.data.token
       ) {
         localStorage.setItem("token", response.data.token);
-
-        localStorage.setItem(
-          "authenticated",
-          "true"
-        );
-
-        localStorage.setItem(
-          "username",
-          response.data.username || username.trim()
-        );
+        localStorage.setItem("authenticated", "true");
+        localStorage.setItem("username", response.data.username || username.trim());
 
         const userRole = response.data.role || "recruiter";
         localStorage.setItem("role", userRole);
@@ -87,34 +84,27 @@ function Login() {
         }
 
         // Remember login preference
-        localStorage.setItem(
-          "rememberMe",
-          rememberMe ? "true" : "false"
-        );
+        localStorage.setItem("rememberMe", rememberMe ? "true" : "false");
 
+        // Strict role-based navigation:
+        // Job seekers ALWAYS go to Candidate Dashboard
+        // Recruiters ALWAYS go to Recruiter Dashboard
+        // Admins go to Admin Overview
         if (userRole === "job_seeker") {
           navigate("/candidate-dashboard", { replace: true });
         } else if (userRole === "admin") {
           navigate("/admin", { replace: true });
         } else {
-          navigate("/", { replace: true });
+          navigate("/dashboard", { replace: true });
         }
       } else {
-        setError(
-          "Invalid login response from server."
-        );
+        setError("Invalid login response from server.");
       }
     } catch (error) {
       console.error("Login error:", error);
-
-      console.error(
-        "Backend response:",
-        error.response?.data
-      );
-
       setError(
         error.response?.data?.detail ||
-          "Invalid username or password."
+          "Invalid username or password. Please try again."
       );
     } finally {
       setLoading(false);
@@ -125,278 +115,205 @@ function Login() {
   // UI
   // =====================================================
 
+  const isJobSeeker = portal === "job_seeker";
+
   return (
     <div className="auth-page">
-
       <div className="auth-container">
-
         {/* =================================================
             LEFT BRAND PANEL
         ================================================= */}
-
         <section className="auth-brand">
-
           <div className="auth-brand-content">
-
             {/* LOGO */}
-
             <div className="auth-brand-logo">
-
-              <div className="auth-brand-logo-icon">
-                AI
-              </div>
-
+              <div className="auth-brand-logo-icon">AI</div>
               <div className="auth-brand-logo-text">
                 <strong>ResumeAI</strong>
-                <span>
-                  Intelligent Resume Screening
-                </span>
+                <span>Intelligent Resume Screening</span>
               </div>
-
             </div>
 
             {/* BADGE */}
-
             <div className="auth-brand-badge">
-              AI-Powered Recruitment
+              {isJobSeeker ? "Candidate Intelligence Portal" : "Recruiter Decision System"}
             </div>
 
             {/* HEADING */}
-
             <h2>
-              Find the right{" "}
-              <span>talent faster.</span>
+              {isJobSeeker ? (
+                <>
+                  Land your <span>dream job with AI.</span>
+                </>
+              ) : (
+                <>
+                  Find the right <span>talent faster.</span>
+                </>
+              )}
             </h2>
 
             <p className="auth-brand-description">
-              Screen resumes, match candidates with
-              jobs, analyze skills, and make smarter
-              recruitment decisions using AI.
+              {isJobSeeker
+                ? "Upload your resume (PDF/DOCX) for instant ATS evaluation, technical skill gap analysis, and Cross-Encoder ranked job recommendations."
+                : "Screen resumes, match candidates with jobs, analyze skills, and make smarter recruitment decisions using AI."}
             </p>
 
             {/* FEATURES */}
-
             <div className="auth-features">
-
               <div className="auth-feature">
-
-                <div className="auth-feature-icon">
-                  ✓
-                </div>
-
+                <div className="auth-feature-icon">✓</div>
                 <div className="auth-feature-content">
                   <strong>
-                    Intelligent Resume Screening
+                    {isJobSeeker ? "ATS Resume Evaluation" : "Intelligent Resume Screening"}
                   </strong>
-
                   <span>
-                    Automatically analyze resumes
-                    using Machine Learning.
+                    {isJobSeeker
+                      ? "Score your resume against industry standards and uncover ranking insights."
+                      : "Automatically evaluate resumes using dual NLP and Machine Learning."}
                   </span>
                 </div>
-
               </div>
-
 
               <div className="auth-feature">
-
-                <div className="auth-feature-icon">
-                  ✓
-                </div>
-
+                <div className="auth-feature-icon">✓</div>
                 <div className="auth-feature-content">
                   <strong>
-                    Smart Job Matching
+                    {isJobSeeker ? "Tailored Job Recommendations" : "Smart Job Matching"}
                   </strong>
-
                   <span>
-                    Match candidates with the most
-                    suitable job opportunities.
+                    {isJobSeeker
+                      ? "Discover high-match vacancies ranked by SBERT semantic embeddings."
+                      : "Match candidates with the most suitable job opportunities."}
                   </span>
                 </div>
-
               </div>
-
 
               <div className="auth-feature">
-
-                <div className="auth-feature-icon">
-                  ✓
-                </div>
-
+                <div className="auth-feature-icon">✓</div>
                 <div className="auth-feature-content">
-                  <strong>
-                    Skill Gap Analysis
-                  </strong>
-
+                  <strong>Skill Gap Analysis</strong>
                   <span>
-                    Identify matched and missing
-                    skills instantly.
+                    {isJobSeeker
+                      ? "See your matched technical strengths and actionable skill recommendations."
+                      : "Identify matched and missing candidate skills instantly."}
                   </span>
                 </div>
-
               </div>
-
             </div>
-
           </div>
 
           <div className="auth-brand-footer">
             AI Resume Screening Platform © 2026
           </div>
-
         </section>
-
 
         {/* =================================================
             RIGHT LOGIN PANEL
         ================================================= */}
-
         <section className="auth-form-section">
-
           <div className="auth-card">
-
-            {/* HEADER */}
-
-            <div className="auth-header">
-
-              <p className="auth-eyebrow">
-                Recruiter Portal
-              </p>
-
-              <h1>
-                Welcome back
-              </h1>
-
-              <p>
-                Sign in to continue to your
-                recruitment dashboard.
-              </p>
-
+            {/* PORTAL SELECTOR TABS */}
+            <div className="auth-portal-tabs">
+              <button
+                type="button"
+                className={`auth-portal-tab ${isJobSeeker ? "active job-seeker" : ""}`}
+                onClick={() => {
+                  setPortal("job_seeker");
+                  setError("");
+                }}
+              >
+                🎓 Job Seeker Portal
+              </button>
+              <button
+                type="button"
+                className={`auth-portal-tab ${!isJobSeeker ? "active recruiter" : ""}`}
+                onClick={() => {
+                  setPortal("recruiter");
+                  setError("");
+                }}
+              >
+                👔 Recruiter Portal
+              </button>
             </div>
 
+            {/* HEADER */}
+            <div className="auth-header">
+              <p className="auth-eyebrow">
+                {isJobSeeker ? "Job Seeker Portal" : "Recruiter Portal"}
+              </p>
+              <h1>
+                {isJobSeeker ? "Candidate Sign In" : "Welcome back"}
+              </h1>
+              <p>
+                {isJobSeeker
+                  ? "Sign in to access your ATS scoring, matched jobs, and skill gap insights."
+                  : "Sign in to continue to your recruitment dashboard."}
+              </p>
+            </div>
 
             {/* FORM */}
-
-            <form
-              className="auth-form"
-              onSubmit={handleLogin}
-            >
-
+            <form className="auth-form" onSubmit={handleLogin}>
               {/* USERNAME */}
-
               <div className="auth-field">
-
-                <label htmlFor="username">
-                  Username
-                </label>
-
+                <label htmlFor="username">Username</label>
                 <div className="auth-input-wrapper">
-
-                  <span className="auth-input-icon">
-                    👤
-                  </span>
-
+                  <span className="auth-input-icon">👤</span>
                   <input
                     id="username"
                     className="auth-input"
                     type="text"
-                    placeholder="Enter your username"
+                    placeholder={isJobSeeker ? "Enter candidate username" : "Enter recruiter username"}
                     value={username}
                     onChange={(event) => {
-                      setUsername(
-                        event.target.value
-                      );
+                      setUsername(event.target.value);
                       setError("");
                     }}
                     autoComplete="username"
                   />
-
                 </div>
-
               </div>
 
-
               {/* PASSWORD */}
-
               <div className="auth-field">
-
                 <div className="auth-password-row">
-
-                  <label htmlFor="password">
-                    Password
-                  </label>
-
+                  <label htmlFor="password">Password</label>
                 </div>
-
                 <div className="auth-input-wrapper">
-
-                  <span className="auth-input-icon">
-                    🔒
-                  </span>
-
+                  <span className="auth-input-icon">🔒</span>
                   <input
                     id="password"
                     className="auth-input auth-password-input"
-                    type={
-                      showPassword
-                        ? "text"
-                        : "password"
-                    }
+                    type={showPassword ? "text" : "password"}
                     placeholder="Enter your password"
                     value={password}
                     onChange={(event) => {
-                      setPassword(
-                        event.target.value
-                      );
+                      setPassword(event.target.value);
                       setError("");
                     }}
                     autoComplete="current-password"
                   />
-
                   <button
                     type="button"
                     className="auth-show-password"
-                    onClick={() =>
-                      setShowPassword(
-                        !showPassword
-                      )
-                    }
+                    onClick={() => setShowPassword(!showPassword)}
                   >
-                    {showPassword
-                      ? "Hide"
-                      : "Show"}
+                    {showPassword ? "Hide" : "Show"}
                   </button>
-
                 </div>
-
               </div>
 
-
               {/* REMEMBER ME */}
-
               <div className="auth-options">
-
                 <input
                   id="rememberMe"
                   type="checkbox"
                   checked={rememberMe}
-                  onChange={(event) =>
-                    setRememberMe(
-                      event.target.checked
-                    )
-                  }
+                  onChange={(event) => setRememberMe(event.target.checked)}
                 />
-
-                <label htmlFor="rememberMe">
-                  Remember me
-                </label>
-
+                <label htmlFor="rememberMe">Remember me</label>
               </div>
 
-
               {/* ERROR */}
-
               {error && (
                 <div className="auth-error">
                   <span>⚠</span>
@@ -404,13 +321,16 @@ function Login() {
                 </div>
               )}
 
-
               {/* LOGIN BUTTON */}
-
               <button
                 className="auth-button"
                 type="submit"
                 disabled={loading}
+                style={
+                  isJobSeeker
+                    ? { background: "linear-gradient(135deg, #059669 0%, #10b981 100%)" }
+                    : {}
+                }
               >
                 {loading ? (
                   <>
@@ -419,61 +339,45 @@ function Login() {
                   </>
                 ) : (
                   <>
-                    Sign in
-                    <span className="auth-button-arrow">
-                      →
-                    </span>
+                    {isJobSeeker ? "Sign in as Job Seeker" : "Sign in as Recruiter"}
+                    <span className="auth-button-arrow">→</span>
                   </>
                 )}
               </button>
-
             </form>
 
-
             {/* DIVIDER */}
-
             <div className="auth-divider">
               <span>OR</span>
             </div>
 
-
             {/* SIGNUP */}
-
             <p className="auth-switch">
-
-              Don't have an account?{" "}
-
-              <Link to="/signup">
-                Create account
-              </Link>
-
+              {isJobSeeker ? (
+                <>
+                  New job seeker?{" "}
+                  <Link to="/signup?role=job_seeker">Create candidate account</Link>
+                </>
+              ) : (
+                <>
+                  Don't have an account?{" "}
+                  <Link to="/signup?role=recruiter">Create recruiter account</Link>
+                </>
+              )}
             </p>
 
-
             {/* SECURITY */}
-
             <div className="auth-security">
-
               <span>🔒</span>
-
-              <span>
-                Your credentials are securely
-                processed by the platform.
-              </span>
-
+              <span>Your credentials are securely processed by the platform.</span>
             </div>
-
 
             <div className="auth-footer">
               AI Resume Screening Platform
             </div>
-
           </div>
-
         </section>
-
       </div>
-
     </div>
   );
 }
