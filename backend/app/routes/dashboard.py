@@ -28,17 +28,11 @@ def get_dashboard_stats(
             SELECT
                 COUNT(*) AS total_candidates,
 
-                COUNT(*) FILTER (
-                    WHERE decision = 'SHORTLIST'
-                ) AS shortlisted,
+                COUNT(CASE WHEN decision = 'SHORTLIST' THEN 1 END) AS shortlisted,
 
-                COUNT(*) FILTER (
-                    WHERE decision = 'REJECT'
-                ) AS rejected,
+                COUNT(CASE WHEN decision = 'REJECT' THEN 1 END) AS rejected,
 
-                COUNT(*) FILTER (
-                    WHERE decision = 'REVIEW'
-                ) AS review,
+                COUNT(CASE WHEN decision = 'REVIEW' THEN 1 END) AS review,
 
                 COALESCE(
                     ROUND(AVG(match_percentage), 2),

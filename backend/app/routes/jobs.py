@@ -143,16 +143,17 @@ def create_job(
                 title,
                 description,
                 required_skills,
+                requirements,
                 experience,
                 location,
                 user_id
             )
-            VALUES (%s, %s, %s, %s, %s, %s)
-            RETURNING id;
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
             """,
             (
                 job.title.strip(),
                 job.description.strip(),
+                job.required_skills.strip(),
                 job.required_skills.strip(),
                 (job.experience or "1-3 Years").strip(),
                 (job.location or "Remote").strip(),
@@ -160,7 +161,7 @@ def create_job(
             )
         )
 
-        job_id = cursor.fetchone()[0]
+        job_id = cursor.lastrowid
         connection.commit()
 
         return {

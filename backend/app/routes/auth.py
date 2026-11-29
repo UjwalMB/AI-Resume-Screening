@@ -119,7 +119,6 @@ def signup(request: SignupRequest):
                     role
                 )
                 VALUES (%s, %s, %s)
-                RETURNING id
                 """,
                 (
                     username,
@@ -128,16 +127,15 @@ def signup(request: SignupRequest):
                 )
             )
 
-            user_id = cursor.fetchone()[0]
+            user_id = cursor.lastrowid
 
             # If signing up as a job_seeker, also create or link candidate record
             if role == ROLE_JOB_SEEKER:
                 candidate_code = f"CAND-{user_id:04d}"
                 cursor.execute(
                     """
-                    INSERT INTO candidates (user_id, candidate_code, name)
+                    INSERT IGNORE INTO candidates (user_id, candidate_code, name)
                     VALUES (%s, %s, %s)
-                    ON CONFLICT (candidate_code) DO NOTHING
                     """,
                     (user_id, candidate_code, username)
                 )

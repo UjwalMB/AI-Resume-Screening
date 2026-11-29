@@ -90,25 +90,27 @@ def update_user_role(user_id: int, request: UpdateRoleRequest):
     connection = get_connection()
     try:
         with connection.cursor() as cursor:
+            cursor.execute("SELECT id, username FROM users WHERE id = %s", (user_id,))
+            user = cursor.fetchone()
+            if not user:
+                raise HTTPException(status_code=404, detail="User not found")
+
             cursor.execute(
                 """
                 UPDATE users
                 SET role = %s
                 WHERE id = %s
-                RETURNING id, username, role;
                 """,
                 (target_role, user_id)
             )
-            updated = cursor.fetchone()
-            if not updated:
-                raise HTTPException(status_code=404, detail="User not found")
+            username = user[1]
 
         connection.commit()
         return {
             "message": "User role updated successfully",
-            "user_id": updated[0],
-            "username": updated[1],
-            "role": updated[2]
+            "user_id": user_id,
+            "username": username,
+            "role": target_role
         }
     finally:
         connection.close()
@@ -130,12 +132,10 @@ def delete_user(user_id: int):
                 """
                 DELETE FROM users
                 WHERE id = %s
-                RETURNING id;
                 """,
                 (user_id,)
             )
-            deleted = cursor.fetchone()
-            if not deleted:
+            if cursor.rowcount == 0:
                 raise HTTPException(status_code=404, detail="User not found")
 
         connection.commit()
@@ -187,9 +187,9 @@ def get_system_stats():
             cursor.execute(
                 """
                 SELECT
-                    COUNT(*) FILTER (WHERE decision = 'SHORTLIST') AS shortlisted,
-                    COUNT(*) FILTER (WHERE decision = 'REVIEW') AS review,
-                    COUNT(*) FILTER (WHERE decision = 'REJECT') AS rejected,
+                    COUNT(CASE WHEN decision = 'SHORTLIST' THEN 1 END) AS shortlisted,
+                    COUNT(CASE WHEN decision = 'REVIEW' THEN 1 END) AS review,
+                    COUNT(CASE WHEN decision = 'REJECT' THEN 1 END) AS rejected,
                     AVG(score) AS avg_score
                 FROM evaluations;
                 """

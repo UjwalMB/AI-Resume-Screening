@@ -58,11 +58,10 @@ def save_candidate(
                         education
                     )
                     VALUES (%s, %s, %s, %s, %s, %s, %s)
-                    RETURNING id
                     """,
                     (candidate_code, user_id, name, email, phone, skills, education)
                 )
-                candidate_id = cursor.fetchone()[0]
+                candidate_id = cursor.lastrowid
 
         connection.commit()
         return candidate_id
@@ -94,7 +93,6 @@ def save_resume(
                 redacted_text
             )
             VALUES (%s, %s, %s, %s)
-            RETURNING id;
             """,
             (
                 candidate_id,
@@ -104,7 +102,7 @@ def save_resume(
             )
         )
 
-        resume_id = cursor.fetchone()[0]
+        resume_id = cursor.lastrowid
 
         connection.commit()
 
@@ -157,7 +155,6 @@ def save_evaluation(
                     %s,
                     %s
                 )
-                RETURNING id
                 """,
                 (
                     resume_id,
@@ -171,7 +168,7 @@ def save_evaluation(
                 )
             )
 
-            evaluation_id = cursor.fetchone()[0]
+            evaluation_id = cursor.lastrowid
 
         connection.commit()
 
@@ -204,7 +201,10 @@ def save_skill_gap(
                 recommendations
             )
             VALUES (%s, %s, %s, %s)
-            RETURNING id;
+            ON DUPLICATE KEY UPDATE
+                matched_skills = VALUES(matched_skills),
+                missing_skills = VALUES(missing_skills),
+                recommendations = VALUES(recommendations)
             """,
             (
                 candidate_id,
@@ -214,7 +214,7 @@ def save_skill_gap(
             )
         )
 
-        skill_gap_id = cursor.fetchone()[0]
+        skill_gap_id = cursor.lastrowid
 
         connection.commit()
 
@@ -414,11 +414,10 @@ def save_job_recommendation(candidate_id: int, job_id: int, similarity_score: fl
                 """
                 INSERT INTO job_recommendations (candidate_id, job_id, similarity_score)
                 VALUES (%s, %s, %s)
-                RETURNING id;
                 """,
                 (candidate_id, job_id, round(float(similarity_score), 2))
             )
-            rec_id = cursor.fetchone()[0]
+            rec_id = cursor.lastrowid
         connection.commit()
         return rec_id
     finally:
