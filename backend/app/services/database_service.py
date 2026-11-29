@@ -7,33 +7,67 @@ from app.database import get_connection
 # SAVE CANDIDATE
 # =========================================================
 
-def save_candidate(candidate_code):
-
+def save_candidate(
+    candidate_code,
+    user_id=None,
+    name=None,
+    email=None,
+    phone=None,
+    skills=None,
+    education=None
+):
     connection = get_connection()
 
     try:
-
         with connection.cursor() as cursor:
-
+            # Check if candidate_code already exists
             cursor.execute(
                 """
-                INSERT INTO candidates (
-                    candidate_code
-                )
-                VALUES (%s)
-                RETURNING id
+                SELECT id FROM candidates
+                WHERE candidate_code = %s
                 """,
                 (candidate_code,)
             )
+            existing = cursor.fetchone()
 
-            candidate_id = cursor.fetchone()[0]
+            if existing:
+                candidate_id = existing[0]
+                cursor.execute(
+                    """
+                    UPDATE candidates
+                    SET user_id = COALESCE(%s, user_id),
+                        name = COALESCE(%s, name),
+                        email = COALESCE(%s, email),
+                        phone = COALESCE(%s, phone),
+                        skills = COALESCE(%s, skills),
+                        education = COALESCE(%s, education)
+                    WHERE id = %s
+                    """,
+                    (user_id, name, email, phone, skills, education, candidate_id)
+                )
+            else:
+                cursor.execute(
+                    """
+                    INSERT INTO candidates (
+                        candidate_code,
+                        user_id,
+                        name,
+                        email,
+                        phone,
+                        skills,
+                        education
+                    )
+                    VALUES (%s, %s, %s, %s, %s, %s, %s)
+                    RETURNING id
+                    """,
+                    (candidate_code, user_id, name, email, phone, skills, education)
+                )
+                candidate_id = cursor.fetchone()[0]
 
         connection.commit()
-
         return candidate_id
 
     finally:
-
         connection.close()
 
 
@@ -364,4 +398,102 @@ def get_candidate_by_id(candidate_id):
 
     finally:
 
+        connection.close()
+
+
+# =========================================================
+# JOB RECOMMENDATIONS (Chapter 5.6)
+# =========================================================
+
+def save_job_recommendation(candidate_id: int, job_id: int, similarity_score: float):
+    """Save or update a job recommendation for a candidate."""
+    connection = get_connection()
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                INSERT INTO job_recommendations (candidate_id, job_id, similarity_score)
+                VALUES (%s, %s, %s)
+                RETURNING id;
+                """,
+                (candidate_id, job_id, round(float(similarity_score), 2))
+            )
+            rec_id = cursor.fetchone()[0]
+        connection.commit()
+        return rec_id
+    finally:
+        connection.close()
+
+
+def get_candidate_recommendations(candidate_id: int):
+    """Retrieve saved job recommendations with job details for a candidate."""
+    connection = get_connection()
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT
+                    jr.id,
+                    jr.job_id,
+                    jr.similarity_score,
+                    jr.created_at,
+                    j.title,
+                    j.description,
+                    j.required_skills,
+                    COALESCE(j.experience, '1-3 Years'),
+                    COALESCE(j.location, 'Remote')
+                FROM job_recommendations jr
+                JOIN jobs j ON jr.job_id = j.id
+                WHERE jr.candidate_id = %s
+                ORDER BY jr.similarity_score DESC, jr.id DESC;
+                """,
+                (candidate_id,)
+            )
+            rows = cursor.fetchall()
+            recs = []
+            for r in rows:
+                recs.append({
+                    "recommendation_id": r[0],
+                    "job_id": r[1],
+                    "similarity_score": float(r[2]) if r[2] is not None else 0.0,
+                    "created_at": str(r[3]) if r[3] else None,
+                    "job_title": r[4],
+                    "job_description": r[5],
+                    "required_skills": r[6],
+                    "experience": r[7],
+                    "location": r[8]
+                })
+            return recs
+    finally:
+        connection.close()
+
+
+def get_candidate_by_user_id(user_id: int):
+    """Find candidate record by linked user_id."""
+    connection = get_connection()
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT id, candidate_code, name, email, phone, skills, education
+                FROM candidates
+                WHERE user_id = %s
+                ORDER BY id DESC
+                LIMIT 1;
+                """,
+                (user_id,)
+            )
+            row = cursor.fetchone()
+            if not row:
+                return None
+            return {
+                "candidate_id": row[0],
+                "candidate_code": row[1],
+                "name": row[2],
+                "email": row[3],
+                "phone": row[4],
+                "skills": row[5],
+                "education": row[6]
+            }
+    finally:
         connection.close()

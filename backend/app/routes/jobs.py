@@ -1,8 +1,9 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
+from typing import Optional
 
 from app.database import get_connection
-from app.auth import require_authentication
+from app.auth import get_current_user, require_roles, ROLE_RECRUITER, ROLE_ADMIN, require_authentication
 
 
 router = APIRouter(
@@ -19,6 +20,8 @@ class JobCreate(BaseModel):
     title: str
     description: str
     required_skills: str
+    experience: Optional[str] = "1-3 Years"
+    location: Optional[str] = "Remote"
 
 
 # =========================================================
@@ -27,45 +30,96 @@ class JobCreate(BaseModel):
 
 @router.get("")
 def get_jobs(
-    authenticated: bool = Depends(
-        require_authentication
-    )
+    authenticated: bool = Depends(require_authentication)
 ):
-
     connection = get_connection()
     cursor = connection.cursor()
 
     try:
-
         cursor.execute(
             """
             SELECT
                 id,
                 title,
                 description,
-                required_skills
+                required_skills,
+                COALESCE(experience, '1-3 Years'),
+                COALESCE(location, 'Remote'),
+                user_id,
+                created_at
             FROM jobs
             ORDER BY id DESC;
             """
         )
 
         rows = cursor.fetchall()
-
         jobs = []
 
         for row in rows:
-
             jobs.append({
                 "id": row[0],
                 "title": row[1],
                 "description": row[2],
-                "required_skills": row[3]
+                "required_skills": row[3],
+                "experience": row[4],
+                "location": row[5],
+                "user_id": row[6],
+                "created_at": str(row[7]) if row[7] else None
             })
 
         return jobs
 
     finally:
+        cursor.close()
+        connection.close()
 
+
+# =========================================================
+# GET SINGLE JOB
+# =========================================================
+
+@router.get("/{job_id}")
+def get_job(
+    job_id: int,
+    authenticated: bool = Depends(require_authentication)
+):
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    try:
+        cursor.execute(
+            """
+            SELECT
+                id,
+                title,
+                description,
+                required_skills,
+                COALESCE(experience, '1-3 Years'),
+                COALESCE(location, 'Remote'),
+                user_id,
+                created_at
+            FROM jobs
+            WHERE id = %s;
+            """,
+            (job_id,)
+        )
+
+        row = cursor.fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Job not found")
+
+        return {
+            "id": row[0],
+            "title": row[1],
+            "description": row[2],
+            "required_skills": row[3],
+            "experience": row[4],
+            "location": row[5],
+            "user_id": row[6],
+            "created_at": str(row[7]) if row[7] else None
+        }
+
+    finally:
         cursor.close()
         connection.close()
 
@@ -77,35 +131,36 @@ def get_jobs(
 @router.post("/create")
 def create_job(
     job: JobCreate,
-    authenticated: bool = Depends(
-        require_authentication
-    )
+    current_user: dict = Depends(get_current_user)
 ):
-
     connection = get_connection()
     cursor = connection.cursor()
 
     try:
-
         cursor.execute(
             """
             INSERT INTO jobs (
                 title,
                 description,
-                required_skills
+                required_skills,
+                experience,
+                location,
+                user_id
             )
-            VALUES (%s, %s, %s)
+            VALUES (%s, %s, %s, %s, %s, %s)
             RETURNING id;
             """,
             (
-                job.title,
-                job.description,
-                job.required_skills
+                job.title.strip(),
+                job.description.strip(),
+                job.required_skills.strip(),
+                (job.experience or "1-3 Years").strip(),
+                (job.location or "Remote").strip(),
+                current_user.get("user_id")
             )
         )
 
         job_id = cursor.fetchone()[0]
-
         connection.commit()
 
         return {
@@ -114,6 +169,5 @@ def create_job(
         }
 
     finally:
-
         cursor.close()
         connection.close()

@@ -1,12 +1,19 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel
+from typing import Optional
 
 import bcrypt
 
 from app.auth import (
     ADMIN_USERNAME,
     ADMIN_PASSWORD,
-    AUTH_TOKEN
+    AUTH_TOKEN,
+    ROLE_JOB_SEEKER,
+    ROLE_RECRUITER,
+    ROLE_ADMIN,
+    VALID_ROLES,
+    generate_user_token,
+    get_current_user
 )
 
 from app.database import get_connection
@@ -27,17 +34,14 @@ router = APIRouter(
 # =========================================================
 
 class LoginRequest(BaseModel):
-
     username: str
-
     password: str
 
 
 class SignupRequest(BaseModel):
-
     username: str
-
     password: str
+    role: Optional[str] = "recruiter"
 
 
 # =========================================================
@@ -45,28 +49,30 @@ class SignupRequest(BaseModel):
 # =========================================================
 
 @router.post("/signup")
-def signup(
-    request: SignupRequest
-):
-
+def signup(request: SignupRequest):
     # -----------------------------------------------------
     # VALIDATE INPUT
     # -----------------------------------------------------
 
-    if not request.username.strip():
-
+    username = request.username.strip()
+    if not username:
         raise HTTPException(
             status_code=400,
             detail="Username is required"
         )
 
     if len(request.password) < 4:
-
         raise HTTPException(
             status_code=400,
             detail="Password must be at least 4 characters"
         )
 
+    role = (request.role or "recruiter").strip().lower()
+    if role not in VALID_ROLES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid role '{role}'. Allowed roles: {', '.join(sorted(VALID_ROLES))}"
+        )
 
     # -----------------------------------------------------
     # CHECK IF USERNAME ALREADY EXISTS
@@ -75,26 +81,22 @@ def signup(
     connection = get_connection()
 
     try:
-
         with connection.cursor() as cursor:
-
             cursor.execute(
                 """
                 SELECT id FROM users
                 WHERE username = %s
                 """,
-                (request.username.strip(),)
+                (username,)
             )
 
             existing_user = cursor.fetchone()
 
             if existing_user:
-
                 raise HTTPException(
                     status_code=409,
                     detail="Username already exists"
                 )
-
 
             # -------------------------------------------------
             # HASH PASSWORD
@@ -105,7 +107,6 @@ def signup(
                 bcrypt.gensalt()
             ).decode("utf-8")
 
-
             # -------------------------------------------------
             # INSERT USER
             # -------------------------------------------------
@@ -114,38 +115,46 @@ def signup(
                 """
                 INSERT INTO users (
                     username,
-                    password_hash
+                    password_hash,
+                    role
                 )
-                VALUES (%s, %s)
+                VALUES (%s, %s, %s)
                 RETURNING id
                 """,
                 (
-                    request.username.strip(),
-                    password_hash
+                    username,
+                    password_hash,
+                    role
                 )
             )
 
             user_id = cursor.fetchone()[0]
 
+            # If signing up as a job_seeker, also create or link candidate record
+            if role == ROLE_JOB_SEEKER:
+                candidate_code = f"CAND-{user_id:04d}"
+                cursor.execute(
+                    """
+                    INSERT INTO candidates (user_id, candidate_code, name)
+                    VALUES (%s, %s, %s)
+                    ON CONFLICT (candidate_code) DO NOTHING
+                    """,
+                    (user_id, candidate_code, username)
+                )
+
         connection.commit()
 
-
-        # -----------------------------------------------------
-        # SIGNUP SUCCESS
-        # -----------------------------------------------------
+        token = generate_user_token(user_id, username, role)
 
         return {
-
             "authenticated": True,
-
-            "username": request.username.strip(),
-
-            "token": AUTH_TOKEN
-
+            "username": username,
+            "role": role,
+            "user_id": user_id,
+            "token": token
         }
 
     finally:
-
         connection.close()
 
 
@@ -154,10 +163,7 @@ def signup(
 # =========================================================
 
 @router.post("/login")
-def login(
-    request: LoginRequest
-):
-
+def login(request: LoginRequest):
     # -----------------------------------------------------
     # CHECK ADMIN CREDENTIALS (env-based fallback)
     # -----------------------------------------------------
@@ -166,17 +172,14 @@ def login(
         request.username == ADMIN_USERNAME
         and request.password == ADMIN_PASSWORD
     ):
-
+        token = generate_user_token(1, ADMIN_USERNAME, ROLE_ADMIN)
         return {
-
             "authenticated": True,
-
             "username": ADMIN_USERNAME,
-
-            "token": AUTH_TOKEN
-
+            "role": ROLE_ADMIN,
+            "user_id": 1,
+            "token": token
         }
-
 
     # -----------------------------------------------------
     # CHECK DATABASE USERS
@@ -185,12 +188,10 @@ def login(
     connection = get_connection()
 
     try:
-
         with connection.cursor() as cursor:
-
             cursor.execute(
                 """
-                SELECT id, username, password_hash
+                SELECT id, username, password_hash, role
                 FROM users
                 WHERE username = %s
                 """,
@@ -199,22 +200,11 @@ def login(
 
             user = cursor.fetchone()
 
-
-        # -------------------------------------------------
-        # USER NOT FOUND
-        # -------------------------------------------------
-
         if not user:
-
             raise HTTPException(
                 status_code=401,
                 detail="Invalid username or password"
             )
-
-
-        # -------------------------------------------------
-        # VERIFY PASSWORD
-        # -------------------------------------------------
 
         password_valid = bcrypt.checkpw(
             request.password.encode("utf-8"),
@@ -222,27 +212,38 @@ def login(
         )
 
         if not password_valid:
-
             raise HTTPException(
                 status_code=401,
                 detail="Invalid username or password"
             )
 
+        user_id = user[0]
+        username = user[1]
+        role = user[3] if len(user) > 3 and user[3] else ROLE_RECRUITER
 
-        # -------------------------------------------------
-        # LOGIN SUCCESS
-        # -------------------------------------------------
+        token = generate_user_token(user_id, username, role)
 
         return {
-
             "authenticated": True,
-
-            "username": user[1],
-
-            "token": AUTH_TOKEN
-
+            "username": username,
+            "role": role,
+            "user_id": user_id,
+            "token": token
         }
 
     finally:
-
         connection.close()
+
+
+# =========================================================
+# CURRENT USER INFO
+# =========================================================
+
+@router.get("/me")
+def me(current_user: dict = Depends(get_current_user)):
+    return {
+        "authenticated": True,
+        "user_id": current_user.get("user_id"),
+        "username": current_user.get("username"),
+        "role": current_user.get("role")
+    }
