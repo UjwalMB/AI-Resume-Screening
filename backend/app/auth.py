@@ -22,6 +22,21 @@ ROLE_ADMIN = "admin"
 VALID_ROLES = {ROLE_JOB_SEEKER, ROLE_RECRUITER, ROLE_ADMIN}
 
 
+def normalize_role(role: str | None) -> str:
+    """
+    Canonicalize role strings to 'job_seeker', 'recruiter', or 'admin'.
+    Handles variations like 'jobseeker', 'candidate', 'administrator'.
+    """
+    if not role:
+        return ROLE_RECRUITER
+    r = str(role).strip().lower().replace("-", "_")
+    if r in ("jobseeker", "job_seeker", "candidate"):
+        return ROLE_JOB_SEEKER
+    if r in ("admin", "administrator"):
+        return ROLE_ADMIN
+    return ROLE_RECRUITER
+
+
 # =========================================================
 # TOKEN HELPERS
 # =========================================================
@@ -30,10 +45,11 @@ def generate_user_token(user_id: int, username: str, role: str) -> str:
     """
     Generate a signed user session token containing user_id, username, and role.
     """
+    canonical_role = normalize_role(role)
     payload = {
         "user_id": user_id,
         "username": username,
-        "role": role,
+        "role": canonical_role,
         "ts": int(time.time())
     }
     raw = json.dumps(payload, separators=(',', ':')).encode("utf-8")
@@ -78,7 +94,7 @@ def decode_user_token(token: str) -> dict | None:
         return {
             "user_id": data.get("user_id"),
             "username": data.get("username"),
-            "role": data.get("role", ROLE_RECRUITER)
+            "role": normalize_role(data.get("role", ROLE_RECRUITER))
         }
     except Exception:
         return None

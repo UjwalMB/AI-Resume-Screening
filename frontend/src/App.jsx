@@ -13,6 +13,7 @@ import AdminDashboard from "./pages/AdminDashboard";
 
 import ProtectedRoute from "./components/ProtectedRoute";
 import Navbar from "./components/Navbar";
+import { AuthProvider, useAuth } from "./context/AuthContext";
 
 /**
  * RootNavigator dispatches users to their designated role portal upon visiting "/":
@@ -22,10 +23,9 @@ import Navbar from "./components/Navbar";
  * - unauthenticated => /login
  */
 function RootNavigator() {
-  const token = localStorage.getItem("token");
-  const role = localStorage.getItem("role");
+  const { role, token, isAuthenticated } = useAuth();
 
-  if (!token) {
+  if (!token || !isAuthenticated) {
     return <Navigate to="/login" replace />;
   }
 
@@ -43,84 +43,86 @@ function RootNavigator() {
 function App() {
   return (
     <BrowserRouter>
-      <Navbar />
+      <AuthProvider>
+        <Navbar />
 
-      <Routes>
-        {/* PUBLIC AUTH ROUTES */}
-        <Route path="/login" element={<Login />} />
-        <Route path="/signup" element={<Signup />} />
+        <Routes>
+          {/* PUBLIC AUTH ROUTES */}
+          <Route path="/login" element={<Login />} />
+          <Route path="/signup" element={<Signup />} />
 
-        {/* ROOT DISPATCHER */}
-        <Route path="/" element={<RootNavigator />} />
+          {/* ROOT DISPATCHER */}
+          <Route path="/" element={<RootNavigator />} />
 
-        {/* CANDIDATE SELF-SERVICE PORTAL */}
-        <Route
-          path="/candidate-dashboard"
-          element={
-            <ProtectedRoute allowedRoles={["job_seeker", "admin"]}>
-              <CandidateDashboard />
-            </ProtectedRoute>
-          }
-        />
+          {/* CANDIDATE SELF-SERVICE PORTAL */}
+          <Route
+            path="/candidate-dashboard"
+            element={
+              <ProtectedRoute allowedRoles={["job_seeker", "admin"]}>
+                <CandidateDashboard />
+              </ProtectedRoute>
+            }
+          />
 
-        {/* ADMINISTRATOR PORTAL */}
-        <Route
-          path="/admin"
-          element={
-            <ProtectedRoute allowedRoles={["admin"]}>
-              <AdminDashboard />
-            </ProtectedRoute>
-          }
-        />
+          {/* ADMINISTRATOR PORTAL */}
+          <Route
+            path="/admin"
+            element={
+              <ProtectedRoute allowedRoles={["admin"]}>
+                <AdminDashboard />
+              </ProtectedRoute>
+            }
+          />
 
-        {/* RECRUITER PORTAL */}
-        <Route
-          path="/dashboard"
-          element={
-            <ProtectedRoute allowedRoles={["recruiter", "admin"]}>
-              <Dashboard />
-            </ProtectedRoute>
-          }
-        />
+          {/* RECRUITER PORTAL */}
+          <Route
+            path="/dashboard"
+            element={
+              <ProtectedRoute allowedRoles={["recruiter", "admin"]}>
+                <Dashboard />
+              </ProtectedRoute>
+            }
+          />
 
-        <Route
-          path="/jobs"
-          element={
-            <ProtectedRoute allowedRoles={["recruiter", "admin"]}>
-              <Jobs />
-            </ProtectedRoute>
-          }
-        />
+          <Route
+            path="/jobs"
+            element={
+              <ProtectedRoute allowedRoles={["recruiter", "admin"]}>
+                <Jobs />
+              </ProtectedRoute>
+            }
+          />
 
-        <Route
-          path="/upload"
-          element={
-            <ProtectedRoute>
-              <UploadResume />
-            </ProtectedRoute>
-          }
-        />
+          <Route
+            path="/upload"
+            element={
+              <ProtectedRoute>
+                <UploadResume />
+              </ProtectedRoute>
+            }
+          />
 
-        <Route
-          path="/candidates"
-          element={
-            <ProtectedRoute allowedRoles={["recruiter", "admin"]}>
-              <Candidates />
-            </ProtectedRoute>
-          }
-        />
+          <Route
+            path="/candidates"
+            element={
+              <ProtectedRoute allowedRoles={["recruiter", "admin"]}>
+                <Candidates />
+              </ProtectedRoute>
+            }
+          />
 
-        <Route
-          path="/candidates/:candidateId"
-          element={
-            <ProtectedRoute allowedRoles={["recruiter", "admin"]}>
-              <CandidateDetails />
-            </ProtectedRoute>
-          }
-        />
+          <Route
+            path="/candidates/:candidateId"
+            element={
+              <ProtectedRoute allowedRoles={["recruiter", "admin"]}>
+                <CandidateDetails />
+              </ProtectedRoute>
+            }
+          />
 
-        <Route path="/screening-result" element={<ScreeningResult />} />
-      </Routes>
+          <Route path="/screening-result" element={<ScreeningResult />} />
+        </Routes>
+      </AuthProvider>
     </BrowserRouter>
   );
 }

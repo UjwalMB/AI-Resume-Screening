@@ -13,7 +13,9 @@ from app.auth import (
     ROLE_ADMIN,
     VALID_ROLES,
     generate_user_token,
-    get_current_user
+    decode_user_token,
+    get_current_user,
+    normalize_role
 )
 
 from app.database import get_connection
@@ -67,12 +69,7 @@ def signup(request: SignupRequest):
             detail="Password must be at least 4 characters"
         )
 
-    role = (request.role or "recruiter").strip().lower()
-    if role not in VALID_ROLES:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Invalid role '{role}'. Allowed roles: {', '.join(sorted(VALID_ROLES))}"
-        )
+    role = normalize_role(request.role)
 
     # -----------------------------------------------------
     # CHECK IF USERNAME ALREADY EXISTS
@@ -144,8 +141,17 @@ def signup(request: SignupRequest):
 
         token = generate_user_token(user_id, username, role)
 
+        user_data = {
+            "id": user_id,
+            "user_id": user_id,
+            "username": username,
+            "name": username,
+            "role": role
+        }
+
         return {
             "authenticated": True,
+            "user": user_data,
             "username": username,
             "role": role,
             "user_id": user_id,
@@ -171,8 +177,16 @@ def login(request: LoginRequest):
         and request.password == ADMIN_PASSWORD
     ):
         token = generate_user_token(1, ADMIN_USERNAME, ROLE_ADMIN)
+        admin_data = {
+            "id": 1,
+            "user_id": 1,
+            "username": ADMIN_USERNAME,
+            "name": ADMIN_USERNAME,
+            "role": ROLE_ADMIN
+        }
         return {
             "authenticated": True,
+            "user": admin_data,
             "username": ADMIN_USERNAME,
             "role": ROLE_ADMIN,
             "user_id": 1,
@@ -217,12 +231,21 @@ def login(request: LoginRequest):
 
         user_id = user[0]
         username = user[1]
-        role = user[3] if len(user) > 3 and user[3] else ROLE_RECRUITER
+        role = normalize_role(user[3] if len(user) > 3 and user[3] else ROLE_RECRUITER)
 
         token = generate_user_token(user_id, username, role)
 
+        user_data = {
+            "id": user_id,
+            "user_id": user_id,
+            "username": username,
+            "name": username,
+            "role": role
+        }
+
         return {
             "authenticated": True,
+            "user": user_data,
             "username": username,
             "role": role,
             "user_id": user_id,
@@ -239,9 +262,35 @@ def login(request: LoginRequest):
 
 @router.get("/me")
 def me(current_user: dict = Depends(get_current_user)):
+    user_id = current_user.get("user_id")
+    username = current_user.get("username")
+    role = normalize_role(current_user.get("role"))
+
+    # Fetch fresh record from DB if possible
+    try:
+        conn = get_connection()
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT id, username, role FROM users WHERE id = %s", (user_id,))
+            db_user = cursor.fetchone()
+            if db_user:
+                username = db_user[1]
+                role = normalize_role(db_user[2])
+        conn.close()
+    except Exception:
+        pass
+
+    user_data = {
+        "id": user_id,
+        "user_id": user_id,
+        "username": username,
+        "name": username,
+        "role": role
+    }
+
     return {
         "authenticated": True,
-        "user_id": current_user.get("user_id"),
-        "username": current_user.get("username"),
-        "role": current_user.get("role")
+        "user": user_data,
+        "user_id": user_id,
+        "username": username,
+        "role": role
     }

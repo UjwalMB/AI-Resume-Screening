@@ -6,7 +6,8 @@ from app.database import get_connection
 from app.auth import (
     require_roles,
     ROLE_ADMIN,
-    VALID_ROLES
+    VALID_ROLES,
+    normalize_role
 )
 
 
@@ -80,12 +81,7 @@ def update_user_role(user_id: int, request: UpdateRoleRequest):
     """
     Change a user's role (job_seeker, recruiter, admin).
     """
-    target_role = request.role.strip().lower()
-    if target_role not in VALID_ROLES:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Invalid role '{target_role}'. Valid roles: {', '.join(sorted(VALID_ROLES))}"
-        )
+    target_role = normalize_role(request.role)
 
     connection = get_connection()
     try:

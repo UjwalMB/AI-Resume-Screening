@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useLocation, Link } from "react-router-dom";
 import api from "../api";
+import { useAuth, normalizeRole } from "../context/AuthContext";
 import "./Auth.css";
 
 function Login() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { login, role: currentAuthRole, isAuthenticated } = useAuth();
 
   const queryParams = new URLSearchParams(location.search);
   const initialPortal = queryParams.get("portal") === "job_seeker" ? "job_seeker" : "recruiter";
@@ -25,19 +27,16 @@ function Login() {
   // =====================================================
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
-    const role = localStorage.getItem("role");
-
-    if (token) {
-      if (role === "job_seeker") {
+    if (isAuthenticated && currentAuthRole) {
+      if (currentAuthRole === "job_seeker") {
         navigate("/candidate-dashboard", { replace: true });
-      } else if (role === "admin") {
+      } else if (currentAuthRole === "admin") {
         navigate("/admin", { replace: true });
       } else {
         navigate("/dashboard", { replace: true });
       }
     }
-  }, [navigate]);
+  }, [isAuthenticated, currentAuthRole, navigate]);
 
   // =====================================================
   // LOGIN
@@ -73,15 +72,10 @@ function Login() {
         response.data.authenticated === true &&
         response.data.token
       ) {
-        localStorage.setItem("token", response.data.token);
-        localStorage.setItem("authenticated", "true");
-        localStorage.setItem("username", response.data.username || username.trim());
+        // Update centralized AuthContext immediately
+        login(response.data);
 
-        const userRole = response.data.role || "recruiter";
-        localStorage.setItem("role", userRole);
-        if (response.data.user_id) {
-          localStorage.setItem("user_id", String(response.data.user_id));
-        }
+        const userRole = normalizeRole(response.data.role || response.data.user?.role || "recruiter");
 
         // Remember login preference
         localStorage.setItem("rememberMe", rememberMe ? "true" : "false");

@@ -1,17 +1,19 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import api from "../api";
+import { useAuth } from "../context/AuthContext";
 import "./CandidateDashboard.css";
 
 function CandidateDashboard() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
 
-  const username = localStorage.getItem("username") || "Candidate";
+  const username = user?.name || user?.username || localStorage.getItem("username") || "Candidate";
 
   useEffect(() => {
     fetchProfile();

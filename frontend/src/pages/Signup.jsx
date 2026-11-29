@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useLocation, Link } from "react-router-dom";
 import api from "../api";
+import { useAuth, normalizeRole } from "../context/AuthContext";
 import "./Auth.css";
 
 function Signup() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { login, role: currentAuthRole, isAuthenticated } = useAuth();
 
   const queryParams = new URLSearchParams(location.search);
   const initialRole = queryParams.get("role") === "job_seeker" ? "job_seeker" : "recruiter";
@@ -30,19 +32,16 @@ function Signup() {
   // =====================================================
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
-    const savedRole = localStorage.getItem("role");
-
-    if (token) {
-      if (savedRole === "job_seeker") {
+    if (isAuthenticated && currentAuthRole) {
+      if (currentAuthRole === "job_seeker") {
         navigate("/candidate-dashboard", { replace: true });
-      } else if (savedRole === "admin") {
+      } else if (currentAuthRole === "admin") {
         navigate("/admin", { replace: true });
       } else {
-        navigate("/", { replace: true });
+        navigate("/dashboard", { replace: true });
       }
     }
-  }, [navigate]);
+  }, [isAuthenticated, currentAuthRole, navigate]);
 
   // =====================================================
   // SIGNUP
@@ -125,34 +124,17 @@ function Signup() {
         response.data.authenticated === true &&
         response.data.token
       ) {
-        localStorage.setItem(
-          "token",
-          response.data.token
-        );
+        // Dispatch to AuthContext immediately
+        login(response.data);
 
-        localStorage.setItem(
-          "authenticated",
-          "true"
-        );
-
-        localStorage.setItem(
-          "username",
-          response.data.username ||
-            username.trim()
-        );
-
-        const assignedRole = response.data.role || role;
-        localStorage.setItem("role", assignedRole);
-        if (response.data.user_id) {
-          localStorage.setItem("user_id", String(response.data.user_id));
-        }
+        const assignedRole = normalizeRole(response.data.role || response.data.user?.role || role);
 
         if (assignedRole === "job_seeker") {
           navigate("/candidate-dashboard", { replace: true });
         } else if (assignedRole === "admin") {
           navigate("/admin", { replace: true });
         } else {
-          navigate("/", { replace: true });
+          navigate("/dashboard", { replace: true });
         }
       } else {
         setError(

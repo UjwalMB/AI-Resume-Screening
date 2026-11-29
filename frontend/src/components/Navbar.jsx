@@ -1,23 +1,16 @@
 import { Link, useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 
 function Navbar() {
   const navigate = useNavigate();
-  const token = localStorage.getItem("token");
-  const role = localStorage.getItem("role") || "recruiter";
-  const username = localStorage.getItem("username") || "User";
+  const { user, role, token, isAuthenticated, logout } = useAuth();
 
   const handleLogout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("authenticated");
-    localStorage.removeItem("username");
-    localStorage.removeItem("role");
-    localStorage.removeItem("user_id");
-    localStorage.removeItem("rememberMe");
-
+    logout();
     navigate("/login");
   };
 
-  if (!token) {
+  if (!isAuthenticated || !token) {
     return null;
   }
 
@@ -27,6 +20,8 @@ function Navbar() {
       : role === "admin"
       ? "Administrator"
       : "Recruiter";
+
+  const username = user?.name || user?.username || "User";
 
   return (
     <nav className="navbar">
@@ -90,7 +85,10 @@ function Navbar() {
 
         <div style={{ display: "flex", alignItems: "center", gap: "10px", marginLeft: "12px" }}>
           <span style={{ fontSize: "13px", color: "#64748b" }}>
-            👤 <strong>{username}</strong>
+            👤 <strong>{username}</strong>{" "}
+            <span style={{ fontSize: "11px", opacity: 0.85, fontWeight: "500" }}>
+              ({roleLabel})
+            </span>
           </span>
           <button onClick={handleLogout} className="logout-button">
             Logout

@@ -182,6 +182,17 @@ class TestMySQLAndPortals(unittest.TestCase):
         self.assertIn("recruiter", VALID_ROLES)
         self.assertIn("admin", VALID_ROLES)
 
+    def test_normalize_role_canonicalization(self):
+        """Verify non-standard role aliases (jobseeker, candidate, etc.) normalize to canonical roles."""
+        from app.auth import normalize_role
+        self.assertEqual(normalize_role("jobseeker"), "job_seeker")
+        self.assertEqual(normalize_role("job_seeker"), "job_seeker")
+        self.assertEqual(normalize_role("candidate"), "job_seeker")
+        self.assertEqual(normalize_role("recruiter"), "recruiter")
+        self.assertEqual(normalize_role("admin"), "admin")
+        self.assertEqual(normalize_role("administrator"), "admin")
+        self.assertEqual(normalize_role(None), "recruiter")
+
 
 if __name__ == "__main__":
     unittest.main()

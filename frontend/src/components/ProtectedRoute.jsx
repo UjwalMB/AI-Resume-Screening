@@ -1,10 +1,10 @@
 import { Navigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 
 function ProtectedRoute({ children, allowedRoles }) {
-  const token = localStorage.getItem("token");
-  const role = localStorage.getItem("role") || "recruiter";
+  const { role, token, isAuthenticated } = useAuth();
 
-  if (!token) {
+  if (!token || !isAuthenticated) {
     return <Navigate to="/login" replace />;
   }
 
@@ -15,7 +15,7 @@ function ProtectedRoute({ children, allowedRoles }) {
       } else if (role === "admin") {
         return <Navigate to="/admin" replace />;
       } else {
-        return <Navigate to="/" replace />;
+        return <Navigate to="/dashboard" replace />;
       }
     }
   }
